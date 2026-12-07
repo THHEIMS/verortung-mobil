@@ -72,7 +72,8 @@ main{flex:1;position:relative;overflow:hidden}
 #kfilt .chip{min-height:36px;padding:0 12px;flex:none}
 .pin span i{font-style:normal;font-size:11px;font-weight:700;margin-right:3px;opacity:.95}
 .ktag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px;background:#fef3c7;color:#92400e}
-.ktag.doku{background:#dcfce7;color:#166534}.ktag.frage{background:#fce7f3;color:#9d174d}
+.ktag.doku{background:#dcfce7;color:#166534}.ktag.frage{background:#fce7f3;color:#9d174d}.ktag.schnitt{background:#e0f2fe;color:#075985}
+#shKat{flex-wrap:wrap}#shKat button{flex:1 1 40%}
 #shKat{margin-top:8px}
 #shGw .chip{min-width:58px}
 .pin.drag span{transform:translate(-50%,-50%) scale(calc(var(--inv)*1.35));background:#f59e0b;color:#000;box-shadow:0 6px 14px rgba(0,0,0,.45)}
@@ -208,7 +209,7 @@ textarea{resize:vertical;min-height:90px}
     <button class="ib" id="shX">✕</button>
   </div>
   <div class="sh-b">
-    <div class="seg" id="shKat"><button data-v="mangel">Mangel</button><button data-v="doku">Dokumentation</button><button data-v="frage">Frage</button></div>
+    <div class="seg" id="shKat"><button data-v="mangel">Mangel</button><button data-v="doku">Dokumentation</button><button data-v="frage">Frage</button><button data-v="schnitt">Schnittstelle</button></div>
     <div class="lbl" id="shPhL">Fotos</div>
     <div id="shPh" class="phgrid"></div>
     <div class="lbl">Gewerk</div>
@@ -247,7 +248,7 @@ const JSPDF=OFFLINE?'lib/jspdf.umd.min.js':CDN+'jspdf/2.5.1/jspdf.umd.min.js';
 const JSZIP=OFFLINE?'lib/jszip.min.js':CDN+'jszip/3.10.1/jszip.min.js';
 const MAXPX=12e6, MAXSIDE=6000;
 const GEW=['BMA','SPR','ELT','MSR','BOS','KAE','SAN','HZG'];
-const KAT={mangel:'Mangel',doku:'Dokumentation',frage:'Frage'},KATK={mangel:'M',doku:'D',frage:'F'};
+const KAT={mangel:'Mangel',doku:'Dokumentation',frage:'Frage',schnitt:'Schnittstelle'},KATK={mangel:'M',doku:'D',frage:'F',schnitt:'S'};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -546,7 +547,7 @@ function renderPins(){
   if(S.view!=='plan')return;renderHeader();
   const ps=visPins(),allK=planPins(),allP=allK.filter(katOk),all=allP.filter(gwOk);
   const kc=k=>allK.filter(p=>k==='ohne'?!KAT[p.kat]:p.kat===k).length;
-  const kl=['alle','mangel','doku','frage',...(kc('ohne')?['ohne']:[])];
+  const kl=['alle','mangel','doku','frage','schnitt',...(kc('ohne')?['ohne']:[])];
   $('#kfilt').innerHTML=allK.length?kl.map(k=>`<button class="chip${S.kfilter===k?' on':''}" data-v="${k}">${k==='alle'?'Alle Kategorien':k==='ohne'?'ohne Kategorie':KAT[k]} (${k==='alle'?allK.length:kc(k)})</button>`).join(''):'';
   const dg=G&&G.k==='drag'&&G.dx!=null?G:null;
   $('#pinLayer').innerHTML=ps.map(p=>{const d=dg&&dg.dragId===p.id;return `<div class="pin${p.status==='erledigt'?' ok':''}${p.id===S.sheetId?' sel':''}${d?' drag':''}" data-id="${p.id}" style="left:${(d?dg.dx:p.x)*100}%;top:${(d?dg.dy:p.y)*100}%"><span>${KAT[p.kat]?`<i>${KATK[p.kat]}</i>`:''}${p.nr}${p.gewerk?`<small>${p.gewerk}</small>`:''}</span></div>`}).join('');
