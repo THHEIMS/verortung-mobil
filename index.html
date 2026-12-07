@@ -65,11 +65,7 @@ main{flex:1;position:relative;overflow:hidden}
 .pin.ok span{background:var(--grn)}
 .pin span small{font-size:11px;font-weight:700;margin-left:4px;letter-spacing:.3px}
 .gtag{display:inline-block;font-size:11px;font-weight:700;background:#e0e7ff;color:#1e3a8a;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
-#gfilt{margin:0 10px 8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-#gfilt .chip{min-height:36px;padding:0 12px;flex:none}
 #shGw{margin-bottom:0}
-#kfilt{margin:0 10px 8px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
-#kfilt .chip{min-height:36px;padding:0 12px;flex:none}
 .pin span i{font-style:normal;font-size:11px;font-weight:700;margin-right:3px;opacity:.95}
 .ktag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px;background:#fef3c7;color:#92400e}
 .ktag.doku{background:#dcfce7;color:#166534}.ktag.frage{background:#fce7f3;color:#9d174d}.ktag.schnitt{background:#e0f2fe;color:#075985}
@@ -97,8 +93,17 @@ aside#list{width:340px;background:#fff;border-left:1px solid var(--bd);display:f
 .seg{display:flex;background:#e5e7eb;border-radius:10px;padding:3px;gap:3px}
 .seg button{flex:1;height:40px;border:0;background:transparent;border-radius:8px;font-weight:600;font-size:14px;color:var(--tx);padding:0 10px;cursor:pointer;font-family:inherit;white-space:nowrap}
 .seg button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}
-#filt{margin:8px 10px}
 .narrow{display:none}
+#fpanel{position:absolute;z-index:7;background:#fff;box-shadow:0 4px 22px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.fp-h{display:flex;align-items:center;padding:6px 6px 0 14px}.fp-h b{flex:1;font-size:16px}
+.fp-b{padding:0 14px 8px;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.fp-b .chips{margin:2px 0 4px}.fp-b .chip{min-height:38px;padding:0 12px}
+.fp-f{display:flex;gap:8px;padding:8px 14px 12px;border-top:1px solid #eee}.fp-f .btn{flex:1}
+@media (min-width:900px){#fpanel{left:10px;top:10px;width:360px;max-height:calc(100% - 100px);border-radius:14px}}
+@media (max-width:899px){#fpanel{left:0;right:0;bottom:0;max-height:70%;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+.finfo{position:absolute;left:10px;top:10px;z-index:3;background:rgba(17,24,39,.85);color:#fff;font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;cursor:pointer}
+.lfilt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #eee}
+.lfilt span{flex:1;color:var(--mu);font-size:13px;line-height:1.25}
 @media (max-width:899px){
  aside#list{position:absolute;left:0;right:0;bottom:0;height:62%;width:auto;border-left:0;border-radius:16px 16px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .2s;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
  aside#list.open{transform:none}
@@ -183,20 +188,29 @@ textarea{resize:vertical;min-height:90px}
     <div id="viewer">
       <div id="stage"><img id="planImg" draggable="false" alt=""><div id="pinLayer"></div></div>
       <div id="vLoad" class="loading">Plan wird geladen …</div>
+      <div id="fInfo" class="finfo hide"></div>
+      <div id="fpanel" class="hide">
+        <div class="fp-h"><b>Pins filtern</b><button class="ib" id="fpX">✕</button></div>
+        <div class="fp-b">
+          <div class="lbl">Anzeige</div><div class="chips"><button class="chip" id="fHide">Alle Pins ausblenden</button></div>
+          <div class="lbl">Status</div><div class="chips" id="fSt"></div>
+          <div class="lbl">Kategorie</div><div class="chips" id="fKat"></div>
+          <div class="lbl">Gewerk</div><div class="chips" id="fGw"></div>
+          <small class="meta">Mehrfachauswahl möglich. Keine Auswahl in einer Zeile = alle.</small>
+        </div>
+        <div class="fp-f"><button class="btn" id="fReset">Alle anzeigen</button><button class="btn pri" id="fDone">Fertig</button></div>
+      </div>
       <div id="banner" class="banner hide"><span id="bannerTx"></span><button id="bannerX">Abbrechen</button></div>
       <div class="tools">
         <button class="tool pri" id="tAdd">+ Pin</button>
+        <button class="tool" id="tFilt">Filter</button>
         <button class="tool" id="tFit" title="Einpassen">⤢</button>
         <button class="tool narrow" id="tList">Liste</button>
       </div>
     </div>
     <aside id="list">
       <div class="lh"><b>Pins</b><button class="ib narrow" id="listX">✕</button></div>
-      <div class="seg" id="filt">
-        <button data-v="alle" class="on">Alle</button><button data-v="offen">Offen</button><button data-v="erledigt">Erledigt</button>
-      </div>
-      <div class="chips" id="kfilt"></div>
-      <div class="chips" id="gfilt"></div>
+      <div class="lfilt"><button class="btn" id="lFilt">Filter</button><span id="lFiltTx"></span></div>
       <div id="pinList"></div>
     </aside>
   </section>
@@ -244,7 +258,7 @@ textarea{resize:vertical;min-height:90px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='07.12.2026 19:59'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='07.12.2026 20:33'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -264,8 +278,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const blobUrl=id=>(OFFLINE?'_blob/':'/_blob/')+id;
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
+function loadF(){let o={};try{o=JSON.parse(localStorage.getItem('vo_filter')||'{}')}catch(e){}
+  return{st:new Set(o.st||[]),kat:new Set(o.kat||[]),gw:new Set(o.gw||[]),hide:!!o.hide}}
 const S={db:null,as:null,dl:null,projects:[],plans:[],pins:[],pid:null,planId:null,unsubPl:null,unsubPi:null,
-  filter:'alle',gfilter:'alle',kfilter:'alle',sheetId:null,sheetSeen:false,view:'home',loaded:false,resume:true,pv:null};
+  F:loadF(),sheetId:null,sheetSeen:false,view:'home',loaded:false,resume:true,pv:null};
 
 /* ---------- UI-Helfer ---------- */
 let toastT;
@@ -536,41 +552,60 @@ function clampS(s){return Math.min(Math.max(s,V.fitS*.5),Math.max(4,V.fitS*2))}
 function fit(){const r=vw.getBoundingClientRect();if(!r.width)return;V.fitS=Math.min(r.width/V.w,r.height/V.h)*.96;V.s=V.fitS;V.tx=(r.width-V.w*V.s)/2;V.ty=(r.height-V.h*V.s)/2;applyT()}
 function zoomAt(p,f){const s=clampS(V.s*f),wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;V.s=s;V.tx=p.x-wx*s;V.ty=p.y-wy*s;applyT()}
 function openPlan(id){
-  S.planId=id;ls.set('vo_plan',id);S.filter='alle';setFilterUI();
+  S.planId=id;ls.set('vo_plan',id);$('#fpanel').classList.add('hide');
   const pl=curPlan();V.ready=false;$('#vLoad').classList.remove('hide');$('#vLoad').textContent='Plan wird geladen …';
   stage.style.visibility='hidden';show('plan');renderPins();
   pimg.onload=()=>{V.w=pimg.naturalWidth;V.h=pimg.naturalHeight;stage.style.width=V.w+'px';stage.style.height=V.h+'px';
-    fit();V.ready=true;stage.style.visibility='';$('#vLoad').classList.add('hide')};
+    fit();V.ready=true;stage.style.visibility='';$('#vLoad').classList.add('hide');renderPins()};
   pimg.onerror=()=>{$('#vLoad').textContent='Plan konnte nicht geladen werden'};
   pimg.removeAttribute('src');pimg.src=blobUrl(pl.assetId);
 }
 const planPins=()=>S.pins.filter(p=>p.planId===S.planId).sort((a,b)=>(a.nr||0)-(b.nr||0));
-const gwOk=p=>S.gfilter==='alle'||(S.gfilter==='ohne'?!gwList(p).length:gwList(p).includes(S.gfilter));
-const katOk=p=>S.kfilter==='alle'||(S.kfilter==='ohne'?!KAT[p.kat]:p.kat===S.kfilter);
-const fOk=p=>gwOk(p)&&katOk(p);
-const visPins=()=>planPins().filter(p=>(S.filter==='alle'||(S.filter==='erledigt')===(p.status==='erledigt'))&&fOk(p));
+/* Filter: je Zeile Mehrfachauswahl, leere Auswahl = alle */
+const ST={offen:'Offen',erledigt:'Erledigt'};
+const stVals=p=>[p.status==='erledigt'?'erledigt':'offen'],katVals=p=>[KAT[p.kat]?p.kat:'ohne'],gwVals=p=>{const l=gwList(p);return l.length?l:['ohne']};
+const inSet=(set,vals)=>!set.size||vals.some(v=>set.has(v));
+const fOk=p=>inSet(S.F.st,stVals(p))&&inSet(S.F.kat,katVals(p))&&inSet(S.F.gw,gwVals(p));
+const fCount=()=>S.F.st.size+S.F.kat.size+S.F.gw.size;
+const fActive=()=>fCount()+(S.F.hide?1:0);
+const listPins=()=>planPins().filter(fOk);
+const visPins=()=>S.F.hide?[]:listPins();
+function saveF(){ls.set('vo_filter',JSON.stringify({st:[...S.F.st],kat:[...S.F.kat],gw:[...S.F.gw],hide:S.F.hide}))}
+function fDesc(){const n=v=>v==='ohne'?'ohne':v;return [[...S.F.st].map(v=>ST[v]).join('/'),[...S.F.kat].map(v=>v==='ohne'?'ohne Kategorie':KAT[v]).join('/'),[...S.F.gw].map(v=>v==='ohne'?'ohne Gewerk':v).join('/')].filter(Boolean).join('; ')}
+function resetF(){S.F={st:new Set(),kat:new Set(),gw:new Set(),hide:false};saveF()}
+function renderFilter(){
+  const all=planPins(),cnt=(fn,v)=>all.filter(p=>fn(p).includes(v)).length;
+  const chip=(set,v,l,n)=>`<button class="chip${set.has(v)?' on':''}" data-v="${v}">${esc(l)} (${n})</button>`;
+  $('#fSt').innerHTML=Object.keys(ST).map(v=>chip(S.F.st,v,ST[v],cnt(stVals,v))).join('');
+  const kv=[...Object.keys(KAT),...(cnt(katVals,'ohne')||S.F.kat.has('ohne')?['ohne']:[])];
+  $('#fKat').innerHTML=kv.map(v=>chip(S.F.kat,v,v==='ohne'?'ohne Kategorie':KAT[v],cnt(katVals,v))).join('');
+  const gv=[...GEW.filter(g=>cnt(gwVals,g)||S.F.gw.has(g)),...(cnt(gwVals,'ohne')||S.F.gw.has('ohne')?['ohne']:[])];
+  $('#fGw').innerHTML=gv.length?gv.map(v=>chip(S.F.gw,v,v==='ohne'?'ohne Gewerk':v,cnt(gwVals,v))).join(''):'<small class="meta">Noch keine Gewerke vergeben</small>';
+  $('#fHide').classList.toggle('on',S.F.hide);$('#fHide').textContent=S.F.hide?'Pins ausgeblendet – antippen zum Einblenden':'Alle Pins ausblenden';
+}
+$('#fpanel').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
+  if(b.id==='fHide')S.F.hide=!S.F.hide;
+  else{const set=b.parentElement.id==='fSt'?S.F.st:b.parentElement.id==='fKat'?S.F.kat:b.parentElement.id==='fGw'?S.F.gw:null;if(!set)return;
+    const v=b.dataset.v;set.has(v)?set.delete(v):set.add(v);if(S.F.hide)S.F.hide=false}
+  saveF();renderPins();renderFilter()};
+function openFilter(){renderFilter();$('#fpanel').classList.remove('hide');if(matchMedia('(max-width:899px)').matches)$('#list').classList.remove('open')}
+$('#tFilt').onclick=()=>$('#fpanel').classList.contains('hide')?openFilter():$('#fpanel').classList.add('hide');
+$('#fpX').onclick=$('#fDone').onclick=()=>$('#fpanel').classList.add('hide');
+$('#fReset').onclick=()=>{resetF();renderPins();renderFilter()};
+$('#fInfo').onclick=openFilter;$('#lFilt').onclick=openFilter;
 function renderPins(){
   if(S.view!=='plan')return;renderHeader();
-  const ps=visPins(),allK=planPins(),allP=allK.filter(katOk),all=allP.filter(gwOk);
-  const kc=k=>allK.filter(p=>k==='ohne'?!KAT[p.kat]:p.kat===k).length;
-  const kl=['alle','mangel','doku','frage','schnitt',...(kc('ohne')?['ohne']:[])];
-  $('#kfilt').innerHTML=allK.length?kl.map(k=>`<button class="chip${S.kfilter===k?' on':''}" data-v="${k}">${k==='alle'?'Alle Kategorien':k==='ohne'?'ohne Kategorie':KAT[k]} (${k==='alle'?allK.length:kc(k)})</button>`).join(''):'';
+  const ps=visPins(),lp=listPins(),all=planPins(),na=fActive();
+  $('#tFilt').textContent=na?`Filter (${na})`:'Filter';$('#tFilt').classList.toggle('act',na>0);
+  $('#fInfo').textContent=S.F.hide?'Pins ausgeblendet':`${lp.length} von ${all.length} Pins`;$('#fInfo').classList.toggle('hide',!na||!V.ready||!!V.mode);
+  $('#lFiltTx').textContent=na?(S.F.hide?'Pins im Plan ausgeblendet. ':'')+(fCount()?fDesc():''):'Kein Filter – alle Pins';
+  $('#lFilt').classList.toggle('pri',na>0);
   const dg=G&&G.k==='drag'&&G.dx!=null?G:null;
   $('#pinLayer').innerHTML=ps.map(p=>{const d=dg&&dg.dragId===p.id;return `<div class="pin${p.status==='erledigt'?' ok':''}${p.id===S.sheetId?' sel':''}${d?' drag':''}" data-id="${p.id}" style="left:${(d?dg.dx:p.x)*100}%;top:${(d?dg.dy:p.y)*100}%"><span>${KAT[p.kat]?`<i>${KATK[p.kat]}</i>`:''}${p.nr}${gwList(p).length?`<small>${gwTxt(p)}</small>`:''}</span></div>`}).join('');
-  const cnt={alle:all.length,offen:all.filter(p=>p.status!=='erledigt').length,erledigt:all.filter(p=>p.status==='erledigt').length};
-  const gc=g=>allP.filter(p=>g==='ohne'?!gwList(p).length:gwList(p).includes(g)).length;
-  const used=GEW.filter(g=>gc(g)>0),gl=['alle',...used,...(gc('ohne')&&used.length?['ohne']:[])];
-  if(S.gfilter!=='alle'&&!gl.includes(S.gfilter))gl.push(S.gfilter);
-  $('#gfilt').innerHTML=used.length||S.gfilter!=='alle'?gl.map(g=>`<button class="chip${S.gfilter===g?' on':''}" data-v="${g}">${g==='alle'?'Alle Gewerke':g==='ohne'?'ohne Gewerk':g} (${g==='alle'?allP.length:gc(g)})</button>`).join(''):'';
-  document.querySelectorAll('#filt button').forEach(b=>b.textContent=({alle:'Alle',offen:'Offen',erledigt:'Erledigt'})[b.dataset.v]+` (${cnt[b.dataset.v]})`);
-  $('#pinList').innerHTML=ps.length?ps.map(p=>{const ph=(p.photos||[])[0];
+  $('#pinList').innerHTML=lp.length?lp.map(p=>{const ph=(p.photos||[])[0];
     return `<div class="li${p.id===S.sheetId?' sel':''}" data-id="${p.id}"><span class="badge${p.status==='erledigt'?' ok':''}">${p.nr}</span><div class="grow"><b>${KAT[p.kat]?`<span class="ktag ${p.kat}">${KAT[p.kat]}</span>`:''}${gwList(p).map(g=>`<span class="gtag">${g}</span>`).join('')}${p.title?esc(p.title):'<i>ohne Titel</i>'}</b><small>${p.status==='erledigt'?'Erledigt':'Offen'} · ${(p.photos||[]).length} Foto(s)</small></div>${ph?`<img src="${blobUrl(ph.th||ph.id)}" loading="lazy" alt="">`:''}</div>`}).join('')
     :`<p class="empty">${all.length?'Keine Pins für diesen Filter.':'Noch keine Pins. Im Plan lange drücken oder „+ Pin“ antippen.'}</p>`;
 }
-function setFilterUI(){document.querySelectorAll('#filt button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.filter))}
-$('#kfilt').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.kfilter=b.dataset.v;renderPins()};
-$('#gfilt').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.gfilter=b.dataset.v;renderPins()};
-$('#filt').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.filter=b.dataset.v;setFilterUI();renderPins()};
 $('#pinList').onclick=e=>{const li=e.target.closest('.li');if(!li)return;const p=pinById(li.dataset.id);if(!p)return;
   if(matchMedia('(max-width:899px)').matches)$('#list').classList.remove('open');focusPin(p);openSheet(p.id)};
 function focusPin(p){if(!V.ready)return;const r=vw.getBoundingClientRect();const s=Math.max(V.s,clampS(V.fitS*3));V.s=s;
@@ -583,7 +618,7 @@ $('#tAdd').onclick=()=>setMode(V.mode==='add'?null:'add');
 $('#bannerX').onclick=()=>setMode(null);
 function setMode(m,id){
   V.mode=m;V.moveId=id||null;vw.classList.toggle('add',!!m);$('#tAdd').classList.toggle('act',m==='add');
-  $('#banner').classList.toggle('hide',!m);
+  $('#banner').classList.toggle('hide',!m);if(m)$('#fInfo').classList.add('hide');else if(S.view==='plan')renderPins();
   $('#bannerTx').textContent=m==='add'?'Stelle für neuen Pin antippen':m==='move'?'Neue Position antippen':'';
 }
 window.addEventListener('resize',()=>{if(S.view==='plan'&&V.ready){const keep=V.s<=V.fitS*1.01;const r=vw.getBoundingClientRect();V.fitS=Math.min(r.width/V.w,r.height/V.h)*.96;if(keep)fit()}});
@@ -606,7 +641,7 @@ function longPress(){ // langes Drücken: auf Pin = verschieben, auf freier Flä
     setMode(null);createPin(q.x,q.y)}
 }
 vw.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.tools,.banner'))return;
+  if(e.target.closest('.tools,.banner,#fpanel,.finfo'))return;
   try{vw.setPointerCapture(e.pointerId)}catch(_){}
   P.set(e.pointerId,rel(e));lpCancel();
   if(P.size===1){const p=rel(e);const pin=e.target.closest('.pin');G={k:'pan',x0:p.x,y0:p.y,tx0:V.tx,ty0:V.ty,moved:false,t0:Date.now(),pin:pin?pin.dataset.id:null};
@@ -633,7 +668,7 @@ function pEnd(e,cancel){
 }
 vw.addEventListener('pointerup',e=>pEnd(e,false));
 vw.addEventListener('pointercancel',e=>pEnd(e,true));
-vw.addEventListener('wheel',e=>{e.preventDefault();zoomAt(rel(e),Math.exp(-e.deltaY*.0015))},{passive:false});
+vw.addEventListener('wheel',e=>{if(e.target.closest('#fpanel'))return;e.preventDefault();zoomAt(rel(e),Math.exp(-e.deltaY*.0015))},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 function tap(p,pinId){
   if(!V.ready)return;
@@ -647,14 +682,15 @@ function tap(p,pinId){
   if(pinId){openSheet(pinId);return}
   const now=Date.now();if(now-lastTap<320){zoomAt(p,2);lastTap=0}else lastTap=now;
 }
-function defKat(){if(KAT[S.kfilter])return S.kfilter;const k=ls.get('vo_kat');return KAT[k]?k:'mangel'}
-function defGew(){if(GEW.includes(S.gfilter))return S.gfilter;if(S.gfilter==='ohne')return '';const g=ls.get('vo_gew');return GEW.includes(g)?g:''}
+function defKat(){const fk=[...S.F.kat].filter(k=>KAT[k]);if(fk.length===1)return fk[0];const k=ls.get('vo_kat');return KAT[k]?k:'mangel'}
+function defGew(){const fg=[...S.F.gw].filter(g=>GEW.includes(g));if(fg.length===1)return fg[0];const g=ls.get('vo_gew');return GEW.includes(g)?g:''}
 async function createPin(x,y){
   const nr=planPins().reduce((m,p)=>Math.max(m,p.nr||0),0)+1,now=Date.now();
   const ref=S.db.collection('pins').doc();
-  if(S.filter==='erledigt'){S.filter='alle';setFilterUI()}
   openSheet(ref.id,true);revealPin({x,y});
-  try{await wq('pins/'+ref.id,()=>ref.set({projectId:S.pid,planId:S.planId,nr,x,y,kat:defKat(),gewerk:defGew(),gewerke:defGew()?[defGew()]:[],title:'',note:'',status:'offen',photos:[],created:now,updated:now}))}
+  const nk=defKat(),ng=defGew();
+  if(S.F.hide||!fOk({status:'offen',kat:nk,gewerke:ng?[ng]:[]})){resetF();toast('Filter zurückgesetzt, damit der neue Pin sichtbar ist')}
+  try{await wq('pins/'+ref.id,()=>ref.set({projectId:S.pid,planId:S.planId,nr,x,y,kat:nk,gewerk:ng,gewerke:ng?[ng]:[],title:'',note:'',status:'offen',photos:[],created:now,updated:now}))}
   catch(e){toast('Pin nicht gespeichert: '+errMsg(e))}
 }
 
@@ -760,17 +796,19 @@ $('#pvDel').onclick=async()=>{
 /* ---------- Export ---------- */
 $('#hExport').onclick=async()=>{
   const pl=curPlan();if(!pl)return;
-  const gw=[S.kfilter!=='alle'?(S.kfilter==='ohne'?'ohne Kategorie':KAT[S.kfilter]):'',S.gfilter!=='alle'?(S.gfilter==='ohne'?'ohne Gewerk':S.gfilter):''].filter(Boolean).join(', ');
-  const a=await modal('Export',`<p>${esc(pl.name)}${gw?`<br>Filter aktiv: <b>${esc(gw)}</b> – es werden nur diese Pins exportiert.`:''}</p>`,[{l:'PDF-Bericht – alle Pins',v:'all',c:'pri'},{l:'PDF-Bericht – nur offene Pins',v:'open'},{l:'Pin-Liste als CSV (Excel)',v:'csv'},{l:'Abbrechen',v:null}]);
-  if(a==='all'||a==='open')exportPdf(a==='open');if(a==='csv')exportCsv();
+  const nf=listPins().length,na=planPins().length,f=fCount()>0;
+  const btns=f?[{l:`PDF-Bericht – gefilterte Pins (${nf})`,v:'pdf:filter',c:'pri'},{l:`PDF-Bericht – alle Pins (${na})`,v:'pdf:all'},{l:`CSV – gefilterte Pins (${nf})`,v:'csv:filter'},{l:`CSV – alle Pins (${na})`,v:'csv:all'}]
+    :[{l:`PDF-Bericht – alle Pins (${na})`,v:'pdf:all',c:'pri'},{l:'PDF-Bericht – nur offene Pins',v:'pdf:open'},{l:'Pin-Liste als CSV (Excel)',v:'csv:all'}];
+  const a=await modal('Export',`<p>${esc(pl.name)}${f?`<br>Filter: <b>${esc(fDesc())}</b>`:''}</p>`,[...btns,{l:'Abbrechen',v:null}]);
+  if(!a)return;const [k,m]=a.split(':');if(k==='pdf')exportPdf(m);else exportCsv(m);
 };
 function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`}
-function exportCsv(){
-  const pl=curPlan(),pr=curProj();
+function exportCsv(mode){
+  const pl=curPlan(),pr=curProj(),desc=mode==='filter'?fDesc():'';
   const rows=[['Nr','Kategorie','Gewerk','Titel','Status','Beschreibung','Projekt','Gruppe','Plan','X (%)','Y (%)','Fotos','Erstellt','Geändert']];
-  planPins().filter(fOk).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwList(p).join(', '),p.title||'',p.status==='erledigt'?'Erledigt':'Offen',p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
+  (mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwList(p).join(', '),p.title||'',p.status==='erledigt'?'Erledigt':'Offen',p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
-  save(`Verortung_${pr.name}_${pl.name}${KAT[S.kfilter]?'_'+KAT[S.kfilter]:''}${S.gfilter!=='alle'?'_'+S.gfilter:''}_${stamp()}.csv`,csv);
+  save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}_${stamp()}.csv`,csv);
 }
 function marker(x,cx,cy,r,p){
   x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle=p.status==='erledigt'?'#16a34a':'#dc2626';x.fill();
@@ -779,8 +817,8 @@ function marker(x,cx,cy,r,p){
   const lab=[KATK[p.kat],gwTxt(p)].filter(Boolean).join(' ');if(lab){x.font=`bold ${Math.round(r*.75)}px Arial`;x.textAlign='left';const tw=x.measureText(lab).width;x.fillStyle='rgba(255,255,255,.85)';x.fillRect(cx+r*1.1,cy-r*.5,tw+r*.4,r);x.fillStyle='#1e3a8a';x.fillText(lab,cx+r*1.3,cy+r*.05)}
 }
 const pdfTxt=s=>String(s||'').replace(/[–—]/g,'-').replace(/[„“”]/g,'"').replace(/[‚‘’]/g,"'").replace(/…/g,'...').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF€]/g,'');
-async function exportPdf(onlyOpen){
-  const pl=curPlan(),pr=curProj();let pins=planPins().filter(fOk);const kw=S.kfilter==='alle'?'':S.kfilter==='ohne'?'ohne Kategorie':KAT[S.kfilter];const gw=S.gfilter==='alle'?'':S.gfilter==='ohne'?'ohne Gewerk':S.gfilter;if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');
+async function exportPdf(mode){
+  const pl=curPlan(),pr=curProj();let pins=mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=mode==='filter'?fDesc():'';
   busy('Bericht wird erstellt …');
   try{
     const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId);
@@ -791,7 +829,7 @@ async function exportPdf(onlyOpen){
     doc.setFont('helvetica','normal');doc.setFontSize(9);
     doc.text(pdfTxt('Projekt: '+pr.name),12,18);doc.text(pdfTxt('Plan: '+(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name),12,22.5);
     doc.text('Stand: '+fmtD(Date.now()),285,12,{align:'right'});
-    doc.text(`Pins: ${pins.length}${onlyOpen?' (nur offene)':''}`,285,18,{align:'right'});if(gw||kw)doc.text([kw?'Kategorie: '+kw:'',gw?'Gewerk: '+gw:''].filter(Boolean).join('   '),285,22.5,{align:'right'});
+    doc.text(`Pins: ${pins.length}${onlyOpen?' (nur offene)':''}`,285,18,{align:'right'});if(desc)doc.text(pdfTxt('Filter: '+desc),285,22.5,{align:'right'});
     const c=scaled(P0,3400);const cx=c.getContext('2d');const r=Math.max(10,c.width/120);
     pins.forEach(p=>marker(cx,p.x*c.width,p.y*c.height,r,p));
     const aw=273,ah=172,ar=c.width/c.height;let iw=aw,ih=aw/ar;if(ih>ah){ih=ah;iw=ah*ar}
@@ -843,7 +881,7 @@ async function exportPdf(onlyOpen){
     for(let i=1;i<=n;i++){doc.setPage(i);const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
       doc.setFontSize(8);doc.setTextColor(110);doc.text(`Seite ${i} / ${n}`,W-12,H-6,{align:'right'});doc.text(pdfTxt(`${pr.name} - ${pl.name}`),12,H-6)}
     const blob=doc.output('blob');idle();
-    await save(`Verortung_${pr.name}_${pl.name}${kw?'_'+kw:''}${gw?'_'+gw:''}_${stamp()}.pdf`,blob);
+    await save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}${onlyOpen?'_offen':''}_${stamp()}.pdf`,blob);
   }catch(e){idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
   finally{freeTmp()}
 }

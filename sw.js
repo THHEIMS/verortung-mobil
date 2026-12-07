@@ -1,5 +1,5 @@
 // Service Worker der Offline-App „Verortung“: App-Dateien offline vorhalten und Bilder aus dem lokalen Speicher ausliefern
-const VERSION='35658d7c9b';
+const VERSION='f909b39583';
 const CACHE='verortung-'+VERSION;
 const FILES=["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jspdf.umd.min.js", "lib/jszip.min.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
