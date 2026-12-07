@@ -146,6 +146,8 @@ textarea{resize:vertical;min-height:90px}
 #busy{position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:600;text-align:center;padding:20px}
 .spin{width:42px;height:42px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;margin-bottom:14px}
 @keyframes sp{to{transform:rotate(360deg)}}
+#updBar{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);background:#065f46;color:#fff;padding:6px 6px 6px 14px;border-radius:12px;z-index:80;display:flex;gap:10px;align-items:center;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#updBar button{height:40px;border:0;border-radius:8px;padding:0 12px;font-weight:700;font-family:inherit}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:70;font-size:15px;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .hide{display:none!important}
 </style>
@@ -237,10 +239,12 @@ textarea{resize:vertical;min-height:90px}
 <div id="modal" class="hide"><div class="m-box"><h3 id="mT"></h3><div class="m-body" id="mB"></div><div class="m-btns" id="mBtns"></div></div></div>
 <div id="busy" class="hide"><div class="spin"></div><div id="busyTx"></div></div>
 <div id="toast" class="hide"></div>
+<div id="updBar" class="hide"><span>Neue Version verfügbar</span><button id="updBtn">Jetzt laden</button></div>
 
 <script>
 "use strict";
-const OFFLINE=/*@OFFLINE*/true; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const OFFLINE=/*@OFFLINE*/true;
+const APPVER='07.12.2026 19:59'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -886,6 +890,7 @@ async function importZip(file){
     showUsage();
   }catch(e){idle();await modal('Import fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
 }
+$('#updBtn').onclick=()=>{try{flushEdits()}catch(e){}setTimeout(()=>location.reload(),400)};
 $('#impZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importZip(f)};
 $('#expAll').onclick=()=>exportZip(S.projects.map(p=>p.id));
 
@@ -931,7 +936,7 @@ const LocalDL={save({filename,data}){return new Promise((res,rej)=>{
   mk('Abbrechen','',()=>{close();rej({code:'declined'})});
   $('#modal').classList.remove('hide');})}};
 async function showUsage(){if(!OFFLINE)return;try{const e=await navigator.storage.estimate();
-  $('#homeNote').innerHTML=`Offline-App: Daten liegen nur auf diesem Gerät (belegt ${(e.usage/1048576).toFixed(0)} MB). Übertragen auf das andere Gerät: Projekt ⋯ → Exportieren (ZIP) → per AirDrop senden → dort „Import (ZIP)“.`}catch(e){}}
+  $('#homeNote').innerHTML=`Offline-App: Daten liegen nur auf diesem Gerät (belegt ${(e.usage/1048576).toFixed(0)} MB). Übertragen auf das andere Gerät: Projekt ⋯ → Exportieren (ZIP) → per AirDrop senden → dort „Import (ZIP)“.<br>Version ${esc(APPVER)}`}catch(e){}}
 
 /* ---------- Start ---------- */
 (async function init(){
@@ -939,8 +944,17 @@ async function showUsage(){if(!OFFLINE)return;try{const e=await navigator.storag
     document.querySelectorAll('.off-only').forEach(x=>x.classList.remove('hide'));
     if('serviceWorker' in navigator){
       const had=!!navigator.serviceWorker.controller;
-      navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e));
-      if(!had)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!S.reloaded){S.reloaded=true;location.reload()}});
+      navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+        const chk=()=>{if(navigator.onLine)reg.update().catch(()=>{})};
+        document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+        setInterval(chk,30*60*1000);chk();
+      }).catch(e=>console.warn('SW',e));
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        if(S.reloaded)return;S.reloaded=true;
+        if(!had){location.reload();return}
+        // Update eingespielt: Hinweis mit Neu-Laden (Eingaben werden vorher gespeichert)
+        $('#updBar').classList.remove('hide');
+      });
     }
     try{await idbOpen();for(const [k,v] of await idbAll('docs'))MEM.set(k,v)}
     catch(e){$('#projList').innerHTML=`<p class="empty">Lokaler Speicher nicht verfügbar: ${esc(errMsg(e))}</p>`;return}

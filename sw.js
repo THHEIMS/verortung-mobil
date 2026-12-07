@@ -1,8 +1,8 @@
 // Service Worker der Offline-App „Verortung“: App-Dateien offline vorhalten und Bilder aus dem lokalen Speicher ausliefern
-const VERSION='12a50c7ee3';
+const VERSION='35658d7c9b';
 const CACHE='verortung-'+VERSION;
 const FILES=["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jspdf.umd.min.js", "lib/jszip.min.js"];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('verortung-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 let dbP=null;
 function db(){if(!dbP)dbP=new Promise((res,rej)=>{const r=indexedDB.open('verortung',1);
@@ -18,7 +18,7 @@ self.addEventListener('fetch',e=>{
   // App-Dateien: sofort aus dem Cache, im Hintergrund aktualisieren
   e.respondWith(caches.open(CACHE).then(async c=>{
     const hit=await c.match(e.request,{ignoreSearch:true})||(e.request.mode==='navigate'?await c.match('index.html'):null);
-    const net=fetch(e.request).then(r=>{if(r.ok&&r.type==='basic')c.put(e.request,r.clone());return r}).catch(()=>null);
+    const net=fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok&&r.type==='basic')c.put(e.request,r.clone());return r}).catch(()=>null);
     if(hit){e.waitUntil(net);return hit}
     return (await net)||new Response('Offline',{status:503})}));
 });
