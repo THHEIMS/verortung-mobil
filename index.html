@@ -14,7 +14,7 @@
 <style>
 :root{--p:#1D4ED8;--tx:#111827;--mu:#6b7280;--bd:#d1d5db;--red:#dc2626;--grn:#16a34a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#f3f4f6;color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overscroll-behavior:none}
+html,body{touch-action:pan-x pan-y;margin:0;height:100%;background:#f3f4f6;color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--p);color:#fff;min-height:52px;flex:none}
 header h1{font-size:17px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -57,7 +57,7 @@ main{flex:1;position:relative;overflow:hidden}
 /* Plan-Ansicht */
 #viewer{flex:1;position:relative;overflow:hidden;touch-action:none;background:#9ca3af;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #viewer.add{cursor:crosshair}
-#stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;--inv:1}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1}
 #planImg{display:block;width:100%;height:100%;-webkit-user-drag:none;pointer-events:none;background:#fff}
 #pinLayer{position:absolute;inset:0}
 .pin{position:absolute;width:0;height:0}
@@ -258,7 +258,7 @@ textarea{resize:vertical;min-height:90px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='07.12.2026 20:33'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='08.12.2026 08:40'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -284,6 +284,8 @@ const S={db:null,as:null,dl:null,projects:[],plans:[],pins:[],pid:null,planId:nu
   F:loadF(),sheetId:null,sheetSeen:false,view:'home',loaded:false,resume:true,pv:null};
 
 /* ---------- UI-Helfer ---------- */
+window.addEventListener('error',e=>{try{toast('Fehler: '+(e.message||'unbekannt'),5000)}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{const r=e.reason;if(r&&r.code==='declined')return;toast('Fehler: '+((r&&(r.message||r.code))||r),5000)}catch(_){}});
 let toastT;
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),ms)}
 function busy(m){$('#busyTx').textContent=m||'Bitte warten …';$('#busy').classList.remove('hide')}
@@ -548,7 +550,7 @@ async function addImagePlan(f){
 const vw=$('#viewer'),stage=$('#stage'),pimg=$('#planImg');
 const V={s:1,tx:0,ty:0,w:1,h:1,fitS:1,mode:null,moveId:null,ready:false};
 function applyT(){stage.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.s})`;stage.style.setProperty('--inv',1/V.s)}
-function clampS(s){return Math.min(Math.max(s,V.fitS*.5),Math.max(4,V.fitS*2))}
+function clampS(s){return Math.min(Math.max(s,V.fitS*.5),Math.max(2,V.fitS*2))}
 function fit(){const r=vw.getBoundingClientRect();if(!r.width)return;V.fitS=Math.min(r.width/V.w,r.height/V.h)*.96;V.s=V.fitS;V.tx=(r.width-V.w*V.s)/2;V.ty=(r.height-V.h*V.s)/2;applyT()}
 function zoomAt(p,f){const s=clampS(V.s*f),wx=(p.x-V.tx)/V.s,wy=(p.y-V.ty)/V.s;V.s=s;V.tx=p.x-wx*s;V.ty=p.y-wy*s;applyT()}
 function openPlan(id){
@@ -611,7 +613,7 @@ $('#pinList').onclick=e=>{const li=e.target.closest('.li');if(!li)return;const p
 function focusPin(p){if(!V.ready)return;const r=vw.getBoundingClientRect();const s=Math.max(V.s,clampS(V.fitS*3));V.s=s;
   const yOff=matchMedia('(max-width:899px)').matches?r.height*.25:r.height/2;
   V.tx=(matchMedia('(min-width:900px)').matches?(r.width-420)/2:r.width/2)-p.x*V.w*s;V.ty=yOff-p.y*V.h*s;applyT()}
-$('#tFit').onclick=()=>fit();
+$('#tFit').onclick=()=>{resetGesture();fit()};
 $('#tList').onclick=()=>$('#list').classList.toggle('open');
 $('#listX').onclick=()=>$('#list').classList.remove('open');
 $('#tAdd').onclick=()=>setMode(V.mode==='add'?null:'add');
@@ -640,8 +642,10 @@ function longPress(){ // langes Drücken: auf Pin = verschieben, auf freier Flä
     try{navigator.vibrate&&navigator.vibrate(20)}catch(_){}
     setMode(null);createPin(q.x,q.y)}
 }
+function resetGesture(){P.clear();G=null;lpCancel()}
 vw.addEventListener('pointerdown',e=>{
   if(e.target.closest('.tools,.banner,#fpanel,.finfo'))return;
+  if(e.isPrimary||P.size>=2){if(G&&G.k==='drag')renderPins();resetGesture()} // verlorene Finger aus vorheriger Geste verwerfen
   try{vw.setPointerCapture(e.pointerId)}catch(_){}
   P.set(e.pointerId,rel(e));lpCancel();
   if(P.size===1){const p=rel(e);const pin=e.target.closest('.pin');G={k:'pan',x0:p.x,y0:p.y,tx0:V.tx,ty0:V.ty,moved:false,t0:Date.now(),pin:pin?pin.dataset.id:null};
@@ -669,7 +673,14 @@ function pEnd(e,cancel){
 vw.addEventListener('pointerup',e=>pEnd(e,false));
 vw.addEventListener('pointercancel',e=>pEnd(e,true));
 vw.addEventListener('wheel',e=>{if(e.target.closest('#fpanel'))return;e.preventDefault();zoomAt(rel(e),Math.exp(-e.deltaY*.0015))},{passive:false});
-document.addEventListener('gesturestart',e=>e.preventDefault());
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+vw.addEventListener('lostpointercapture',e=>{if(P.has(e.pointerId))pEnd(e,true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){if(G&&G.k==='drag')renderPins();resetGesture()}});
+window.addEventListener('blur',()=>{if(G&&G.k==='drag')renderPins();resetGesture()});
+let TOUCHES=0; // Sicherheitsnetz: liegt kein Finger mehr auf, darf keine Geste offen bleiben
+document.addEventListener('touchstart',e=>{TOUCHES=e.touches.length},{passive:true,capture:true});
+['touchend','touchcancel'].forEach(t=>document.addEventListener(t,e=>{TOUCHES=e.touches.length;
+  if(!TOUCHES)setTimeout(()=>{if(!TOUCHES&&P.size){if(G&&G.k==='drag')renderPins();resetGesture()}},120)},{passive:true,capture:true}));
 function tap(p,pinId){
   if(!V.ready)return;
   if(V.mode){
