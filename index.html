@@ -302,7 +302,7 @@ textarea{resize:vertical;min-height:90px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='11.12.2026 19:01'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='11.12.2026 19:08'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -1130,7 +1130,7 @@ async function exportPdf(mode){
       doc.setDrawColor(150);doc.setLineWidth(.2);doc.rect(x0,y0,w,h,'S');doc.setFontSize(7.5);doc.setTextColor(90);doc.text(cap,x0,y0+h+3.5);doc.setTextColor(0)};
     for(const [i,p] of pins.entries()){
       busy(`Bericht: Pin ${i+1}/${pins.length} …`);const L=lay[i],title=`Nr. ${p.nr}${KAT[p.kat]?'   '+KAT[p.kat]:''}${gwList(p).length?'   ['+gwTxt(p)+']':''}${p.title?'   '+p.title:''}`;
-      doc.addPage('a4','portrait');head(title,stTx(p));stripe(p);
+      doc.addPage('a4','portrait');head(title,stTx(p));
       doc.setFontSize(9);let yy=27;
       doc.text(pdfTxt(`Typ: ${KAT[p.kat]||'–'}     Gewerk: ${gwList(p).join(', ')||'–'}     Status: ${stTx(p)}`),M,yy);yy+=4.8;
       doc.text(pdfTxt(`Plan: ${planTx}     Erstellt: ${fmtDT(p.created)}     Geändert: ${fmtDT(p.updated)}`),M,yy);yy+=4.8;
@@ -1142,7 +1142,7 @@ async function exportPdf(mode){
       // Fotos
       const ph=p.photos||[];let k=0,yp=L.yPhotos,cap=L.cap1;
       while(k<ph.length){
-        if(cap<=0){doc.addPage('a4','portrait');head(title+'   (Fortsetzung)',stTx(p));stripe(p);yp=27;cap=L.capN}
+        if(cap<=0){doc.addPage('a4','portrait');head(title+'   (Fortsetzung)',stTx(p));yp=27;cap=L.capN}
         const f=ph[k];
         try{const im=await getImg(f.id),pc=scaled(im,1400);const img={d:pc.toDataURL('image/jpeg',.8),ar:pc.width/pc.height};pc.width=pc.height=0;
           box(img,M+(k%2?CELLW+6:0),yp,CELLW,PHH,`Foto ${k+1}  -  ${fmtDT(f.t)}`)}catch(e){}
