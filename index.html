@@ -10,13 +10,13 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#1D4ED8">
 <meta name="apple-mobile-web-app-title" content="Verortung">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--kM:#dc2626;--kD:#2563eb;--kF:#d97706;--kS:#7c3aed;--kN:#475569;--p:#1D4ED8;--tx:#111827;--mu:#6b7280;--bd:#d1d5db;--red:#dc2626;--grn:#16a34a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{touch-action:pan-x pan-y;margin:0;height:100%;background:#f3f4f6;color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overscroll-behavior:none}
-body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header{display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--p);color:#fff;min-height:52px;flex:none}
+body{display:flex;flex-direction:column;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:6px;padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));margin:0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));background:var(--p);color:#fff;min-height:calc(52px + env(safe-area-inset-top));flex:none}
 header h1{font-size:17px;margin:0 4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb{background:transparent;border:0;color:#fff;min-width:44px;height:44px;font-size:15px;font-weight:600;border-radius:8px;padding:0 10px;cursor:pointer}
 .hb:active{background:rgba(255,255,255,.18)}
@@ -302,7 +302,7 @@ textarea{resize:vertical;min-height:90px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='11.12.2026 19:08'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='12.12.2026 15:47'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
