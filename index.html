@@ -183,6 +183,57 @@ textarea{resize:vertical;min-height:90px}
 #updBar button{height:40px;border:0;border-radius:8px;padding:0 12px;font-weight:700;font-family:inherit}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:70;font-size:15px;max-width:90%;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .hide{display:none!important}
+/* ---------- Kompakte Darstellung (Handy) ---------- */
+html,body{font-size:15px}
+header{min-height:calc(44px + env(safe-area-inset-top));padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
+header h1{font-size:16px}
+.hb{height:40px;min-width:40px;font-size:14px;padding:0 8px}
+.wrap{padding:8px 10px}
+.bar{margin-bottom:6px;gap:6px}
+.btn{min-height:38px;padding:0 12px;font-size:14px;border-radius:9px}
+.ib{min-width:40px;height:38px;font-size:20px}
+.card{min-height:44px;padding:2px 2px 2px 12px;margin-bottom:4px;border-radius:9px}
+.card small{display:none}
+.plist{background:#fff;border:1px solid var(--bd);border-radius:9px;overflow:hidden}
+.pcard{display:flex;align-items:center;gap:6px;border:0;border-bottom:1px solid #eee;border-radius:0;min-height:42px;padding-left:12px;background:#fff}
+.pcard:last-child{border-bottom:0}
+.pcard .pc-b{flex:1;min-width:0;padding:0}
+.pcard .pc-b b{font-weight:600;font-size:15px}
+.pcard .ib{position:static}
+.pc-n{color:var(--mu);font-size:13px;white-space:nowrap}
+.pc-n em{font-style:normal;color:#fff;background:var(--red);border-radius:9px;padding:1px 7px;margin-left:4px;font-weight:700;font-size:12px}
+.ghead{margin:10px 0 4px;padding:2px 0 2px 2px;border-bottom-width:1.5px}
+.ghead b{font-size:15px}
+.ghead .ib{height:32px}
+.note{font-size:12px;margin-top:10px}
+.tools{bottom:10px;gap:5px;padding:4px;border-radius:12px}
+.tool{min-width:44px;height:42px;font-size:14px;padding:0 11px}
+.banner{font-size:14px;padding:4px 4px 4px 12px}.banner button{height:34px}
+.li{min-height:46px;padding:5px 10px;gap:8px}
+.li img{width:38px;height:38px}
+.li b{font-size:14px}
+.badge{min-width:28px;height:28px;font-size:13px}
+.lh{padding:4px 4px 0 10px}
+.lfilt{padding:5px 8px}
+.sh-h{padding:5px 4px 5px 10px;gap:8px}
+.sh-b{padding:2px 10px 12px}
+.lbl{margin:8px 0 3px;font-size:12px}
+input[type=text],textarea{padding:8px 10px;font-size:16px}
+textarea{min-height:70px}
+.chip{min-height:34px;padding:0 11px;font-size:13px}
+.seg button{height:34px;font-size:13px}
+.phgrid{gap:6px;grid-template-columns:repeat(4,1fr)}
+.row2{margin-top:12px;flex-wrap:wrap;gap:6px}
+.row2 .btn{flex:1 1 45%}
+.fp-b .chip{min-height:34px}
+.m-box h3{font-size:17px;padding:12px 14px 4px}.m-body{padding:0 14px}.m-btns{padding:10px 14px 12px;gap:6px}
+.pin span{min-width:28px;height:28px;padding:0 6px;font-size:13px}
+#shGw .chip{min-width:0;min-height:30px;padding:0 9px;font-size:12px}
+#shGw{gap:5px}
+#shKat{flex-wrap:nowrap;margin-top:6px}#shKat button{flex:1 1 0;padding:0 2px;font-size:12px;height:32px}
+.sh-h .seg button{height:32px}.cam{min-height:34px}
+.ph.add{font-size:12px}.ph.add big{font-size:22px}
+@media (max-width:899px){#sheet{max-height:62%}}
 </style>
 </head>
 <body>
@@ -206,7 +257,7 @@ textarea{resize:vertical;min-height:90px}
   <section id="project" class="view">
     <div class="wrap">
       <div class="bar">
-        <label class="btn pri" id="upPlanBtn">+ Plan hochladen (PDF/Bild)<input type="file" id="upPlan" class="fi" accept="application/pdf,image/*" multiple></label>
+        <label class="btn pri" id="upPlanBtn">+ Plan (PDF/Bild)<input type="file" id="upPlan" class="fi" accept="application/pdf,image/*" multiple></label>
       </div>
       <div id="planGrid"></div>
     </div>
@@ -264,7 +315,7 @@ textarea{resize:vertical;min-height:90px}
     <textarea id="shNote" rows="4" placeholder="Bemerkung"></textarea>
     <div class="row2">
       <button class="btn" id="shMove">Position verschieben</button>
-      <button class="btn" id="shLab">Beschriftung zurücksetzen</button>
+      <button class="btn" id="shLab">Beschriftung zurück</button>
       <button class="btn danger" id="shDel">Pin löschen</button>
     </div>
     <span class="meta" id="shMeta"></span>
@@ -302,7 +353,7 @@ textarea{resize:vertical;min-height:90px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='12.12.2026 15:47'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='13.12.2026 08:00'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -466,13 +517,13 @@ function renderProject(){
   $('#upPlanBtn').classList.toggle('hide',!S.as);
   if(!S.plans.length){$('#planGrid').innerHTML='<p class="empty">Noch keine Pläne. PDF oder Bild hochladen.</p>';return}
   const card=p=>{const ps=S.pins.filter(x=>x.planId===p.id),open=ps.filter(x=>x.status!=='erledigt').length;
-    return `<div class="pcard" data-id="${p.id}"><div class="thumb"><img src="${blobUrl(p.thumbId||p.assetId)}" loading="lazy" alt=""></div><div class="pc-b"><b>${esc(p.name)}</b><small>${ps.length} Pins · ${open} offen</small></div><button class="ib more" data-id="${p.id}" aria-label="Menü">⋯</button></div>`};
+    return `<div class="pcard" data-id="${p.id}"><div class="pc-b"><b>${esc(p.name)}</b></div><span class="pc-n">${ps.length?ps.length+' Pins':'–'}${open?` <em>${open} offen</em>`:''}</span><button class="ib more" data-id="${p.id}" aria-label="Menü">⋯</button></div>`};
   const gs=[...new Set(S.plans.map(grpOf))].sort(cmpGrp);
-  if(gs.length===1&&gs[0]===''){$('#planGrid').innerHTML=`<div class="grid">${groupPlans('').map(card).join('')}</div>`;return}
+  if(gs.length===1&&gs[0]===''){$('#planGrid').innerHTML=`<div class="plist">${groupPlans('').map(card).join('')}</div>`;return}
   const col=colSet();
   $('#planGrid').innerHTML=gs.map(g=>{const ps=groupPlans(g),c=col.has(g);
     return `<div class="ghead${c?' col':''}" data-g="${esc(g)}"><span class="chev">▾</span><b>${g?esc(g):'Ohne Gruppe'}</b><small>${ps.length} ${ps.length===1?'Plan':'Pläne'}</small>${g?`<button class="ib gmore" data-g="${esc(g)}" aria-label="Gruppenmenü">⋯</button>`:''}</div>`+
-      (c?'':`<div class="grid">${ps.map(card).join('')}</div>`)}).join('');
+      (c?'':`<div class="plist">${ps.map(card).join('')}</div>`)}).join('');
 }
 $('#planGrid').onclick=e=>{
   const gm=e.target.closest('.gmore');if(gm){e.stopPropagation();return groupMenu(gm.dataset.g)}
