@@ -205,6 +205,8 @@ header h1{font-size:16px}
 .ghead{margin:10px 0 4px;padding:2px 0 2px 2px;border-bottom-width:1.5px}
 .ghead b{font-size:15px}
 .ghead .ib{height:32px}
+.ghead.d1,.ghead.d2,.ghead.d3{margin-top:6px;border-bottom:1px solid #93c5fd}
+.ghead.d1 b,.ghead.d2 b,.ghead.d3 b{font-size:14px;font-weight:600}
 .note{font-size:12px;margin-top:10px}
 .tools{bottom:10px;gap:5px;padding:4px;border-radius:12px}
 .tool{min-width:44px;height:42px;font-size:14px;padding:0 11px}
@@ -353,7 +355,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='13.12.2026 08:01'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='13.12.2026 08:35'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -518,12 +520,14 @@ function renderProject(){
   if(!S.plans.length){$('#planGrid').innerHTML='<p class="empty">Noch keine Pläne. PDF oder Bild hochladen.</p>';return}
   const card=p=>{const ps=S.pins.filter(x=>x.planId===p.id),open=ps.filter(x=>x.status!=='erledigt').length;
     return `<div class="pcard" data-id="${p.id}"><div class="pc-b"><b>${esc(p.name)}</b></div><span class="pc-n">${ps.length?ps.length+' Pins':'–'}${open?` <em>· ${open} offen</em>`:''}</span><button class="ib more" data-id="${p.id}" aria-label="Menü">⋯</button></div>`};
-  const gs=[...new Set(S.plans.map(grpOf))].sort(cmpGrp);
-  if(gs.length===1&&gs[0]===''){$('#planGrid').innerHTML=`<div class="plist">${groupPlans('').map(card).join('')}</div>`;return}
-  const col=colSet();
-  $('#planGrid').innerHTML=gs.map(g=>{const ps=groupPlans(g),c=col.has(g);
-    return `<div class="ghead${c?' col':''}" data-g="${esc(g)}"><span class="chev">▾</span><b>${g?esc(g):'Ohne Gruppe'}</b><small>${ps.length} ${ps.length===1?'Plan':'Pläne'}</small>${g?`<button class="ib gmore" data-g="${esc(g)}" aria-label="Gruppenmenü">⋯</button>`:''}</div>`+
-      (c?'':`<div class="plist">${ps.map(card).join('')}</div>`)}).join('');
+  const top=kidsOf('');
+  if(!top.length){$('#planGrid').innerHTML=`<div class="plist">${groupPlans('').map(card).join('')}</div>`;return}
+  const col=colSet(),ind=d=>d?` style="margin-left:${d*14}px"`:'';
+  const node=(g,d)=>{const c=col.has(g),n=S.plans.filter(p=>inTree(p,g)).length,dp=groupPlans(g);
+    return `<div class="ghead d${Math.min(d,3)}${c?' col':''}" data-g="${esc(g)}"${ind(d)}><span class="chev">▾</span><b>${esc(segs(g).pop())}</b><small>${n} ${n===1?'Plan':'Pläne'}</small><button class="ib gmore" data-g="${esc(g)}" aria-label="Gruppenmenü">⋯</button></div>`+
+      (c?'':(dp.length?`<div class="plist"${ind(d)}>${dp.map(card).join('')}</div>`:'')+kidsOf(g).map(k=>node(k,d+1)).join(''))};
+  const loose=groupPlans(''),lc=col.has('');
+  $('#planGrid').innerHTML=top.map(g=>node(g,0)).join('')+(loose.length?`<div class="ghead${lc?' col':''}" data-g=""><span class="chev">▾</span><b>Ohne Gruppe</b><small>${loose.length} ${loose.length===1?'Plan':'Pläne'}</small></div>`+(lc?'':`<div class="plist">${loose.map(card).join('')}</div>`):'');
 }
 $('#planGrid').onclick=e=>{
   const gm=e.target.closest('.gmore');if(gm){e.stopPropagation();return groupMenu(gm.dataset.g)}
@@ -552,22 +556,29 @@ async function planMenu(id){
 }
 
 /* ---------- Gruppen ---------- */
-const grpOf=p=>(p.group||'').trim();
+/* Gruppenpfad mit Untergruppen, getrennt durch " / " (z. B. "Halle 1 / Elektro") */
+const normG=s=>String(s||'').split('/').map(t=>t.trim()).filter(Boolean).join(' / ');
+const grpOf=p=>normG(p.group);
+const segs=g=>g?g.split(' / '):[];
+const parentOf=g=>segs(g).slice(0,-1).join(' / ');
+const inTree=(p,g)=>{const x=grpOf(p);return x===g||x.startsWith(g+' / ')};
+function allPaths(){const s=new Set();for(const p of S.plans){const sg=segs(grpOf(p));for(let i=1;i<=sg.length;i++)s.add(sg.slice(0,i).join(' / '))}return [...s].sort(cmpGrp)}
+function kidsOf(g){const d=segs(g).length;return allPaths().filter(x=>segs(x).length===d+1&&(g===''||x.startsWith(g+' / ')))}
 const sortKey=p=>p.order!=null?p.order:(p.created||0);
 const cmpGrp=(a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de',{numeric:true,sensitivity:'base'});
-function groupNames(){return [...new Set(S.plans.map(grpOf))].filter(Boolean).sort(cmpGrp)}
+function groupNames(){return allPaths()}
 function groupPlans(g){return S.plans.filter(p=>grpOf(p)===g).sort((a,b)=>sortKey(a)-sortKey(b))}
 function colSet(){try{return new Set(JSON.parse(ls.get('vo_col_'+S.pid)||'[]'))}catch(e){return new Set()}}
 function toggleCol(g){const c=colSet();c.has(g)?c.delete(g):c.add(g);ls.set('vo_col_'+S.pid,JSON.stringify([...c]));renderProject()}
 async function groupPick(title,cur,okLabel){
   const gs=groupNames();
   const chips=[['','Ohne Gruppe'],...gs.map(g=>[g,g])].map(([v,l])=>`<button type="button" class="chip${v===cur?' on':''}" data-v="${esc(v)}">${esc(l)}</button>`).join('');
-  const ok=modal(title,`<p>Vorhandene Gruppe wählen oder neue eingeben (z. B. Elektro, Heizung, Lüftung):</p><div class="chips" id="mChips">${chips}</div><input type="text" id="mIn" value="${esc(cur||'')}" placeholder="Neue Gruppe" autocomplete="off">`,
+  const ok=modal(title,`<p>Vorhandene Gruppe wählen oder neue eingeben. Untergruppen mit „/“ trennen, z. B. <b>Halle 1 / Elektro</b>.</p><div class="chips" id="mChips">${chips}</div><input type="text" id="mIn" value="${esc(cur||'')}" placeholder="Neue Gruppe" autocomplete="off">`,
     [{l:'Abbrechen',v:false},{l:okLabel||'OK',v:true,c:'pri'}],true);
   $('#mChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;$('#mIn').value=b.dataset.v;
     document.querySelectorAll('#mChips .chip').forEach(x=>x.classList.toggle('on',x===b))};
   $('#mIn').oninput=()=>document.querySelectorAll('#mChips .chip').forEach(x=>x.classList.toggle('on',x.dataset.v===$('#mIn').value.trim()));
-  if(!await ok)return null;return $('#mIn').value.trim();
+  if(!await ok)return null;return normG($('#mIn').value);
 }
 async function moveInGroup(id,dir){
   const p=S.plans.find(x=>x.id===id);if(!p)return;const list=groupPlans(grpOf(p));const i=list.indexOf(p),j=i+dir;
@@ -575,20 +586,31 @@ async function moveInGroup(id,dir){
   list.forEach((x,k)=>{if(x.order!==k)wq('plans/'+x.id,()=>S.db.doc('plans/'+x.id).update({order:k,updated:Date.now()}))});
 }
 async function groupMenu(g){
-  const ps=groupPlans(g);
-  const a=await modal(g,`<p>${ps.length} ${ps.length===1?'Plan':'Pläne'}</p>`,[{l:'Gruppe umbenennen',v:'ren'},{l:'Gruppe auflösen (Pläne behalten)',v:'dis'},{l:'Gruppe mit allen Plänen löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}]);
-  if(a==='ren'){const n=await ask('Gruppe umbenennen',g);if(n==null||n===g)return;
-    ps.forEach(x=>wq('plans/'+x.id,()=>S.db.doc('plans/'+x.id).update({group:n,updated:Date.now()})))}
+  const sub=S.plans.filter(p=>inTree(p,g)),direct=groupPlans(g),last=segs(g).pop(),par=parentOf(g);
+  const a=await modal(g,`<p>${sub.length} ${sub.length===1?'Plan':'Pläne'}${sub.length!==direct.length?` (davon ${direct.length} direkt in dieser Gruppe)`:''}</p>`,
+    [{l:'Untergruppe bilden',v:'sub',c:'pri'},{l:'Umbenennen',v:'ren'},{l:par?`Auflösen (Pläne nach „${segs(par).pop()}“)`:'Auflösen (Pläne behalten)',v:'dis'},{l:'Mit allen Plänen löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}]);
+  const setG=(x,ng)=>wq('plans/'+x.id,()=>S.db.doc('plans/'+x.id).update({group:ng,updated:Date.now()}));
+  const moveTo=(x,np)=>{const cur=grpOf(x),rest=cur===g?'':cur.slice(g.length+3);return normG([np,rest].filter(Boolean).join(' / '))};
+  if(a==='sub'){
+    const n=normG(await ask(`Neue Untergruppe in „${last}“`,'')||'');if(!n)return;
+    const ok=await modal('Pläne zuordnen',`<p>Welche Pläne kommen in die Untergruppe „${esc(n)}“?</p><div class="chk">${sub.map(x=>`<label><input type="checkbox" value="${x.id}"> ${esc(x.name)}${grpOf(x)!==g?` <small class="meta">(${esc(grpOf(x).slice(g.length+3))})</small>`:''}</label>`).join('')}</div>`,
+      [{l:'Abbrechen',v:false},{l:'Übernehmen',v:true,c:'pri'}],true);
+    if(!ok)return;const ids=[...document.querySelectorAll('#mB .chk input:checked')].map(i=>i.value);
+    if(!ids.length){toast('Keine Pläne gewählt – Untergruppe nicht angelegt');return}
+    const ng=normG(g+' / '+n);ids.forEach(id=>{const x=S.plans.find(p=>p.id===id);if(x)setG(x,ng)});
+    const c=colSet();c.delete(g);ls.set('vo_col_'+S.pid,JSON.stringify([...c]));toast(`Untergruppe „${n}“ angelegt`)}
+  if(a==='ren'){const n=normG(await ask('Gruppe umbenennen',last)||'');if(!n||n===last)return;
+    const np=normG([par,n].filter(Boolean).join(' / '));sub.forEach(x=>setG(x,moveTo(x,np)))}
   if(a==='dis'){
-    if(!await confirmBox('Gruppe auflösen',`Gruppe „${g}“ auflösen? Die ${ps.length} Pläne bleiben erhalten und stehen danach unter „Ohne Gruppe“.`,'Auflösen'))return;
-    ps.forEach(x=>wq('plans/'+x.id,()=>S.db.doc('plans/'+x.id).update({group:'',updated:Date.now()})))}
+    if(!await confirmBox('Gruppe auflösen',`Gruppe „${last}“ auflösen? Die ${sub.length} Pläne bleiben erhalten und stehen danach ${par?`unter „${segs(par).pop()}“`:'ohne diese Gruppe'} (Untergruppen bleiben bestehen).`,'Auflösen'))return;
+    sub.forEach(x=>setG(x,moveTo(x,par)))}
   if(a==='del'){
-    const pins=S.pins.filter(x=>ps.some(p=>p.id===x.planId));
-    if(!await confirmBox('Gruppe löschen',`Gruppe „${g}“ mit ${ps.length} Plänen, ${pins.length} Pins und allen Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden.`))return;
+    const pins=S.pins.filter(x=>sub.some(p=>p.id===x.planId));
+    if(!await confirmBox('Gruppe löschen',`Gruppe „${last}“ mit Untergruppen, ${sub.length} Plänen, ${pins.length} Pins und allen Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden.`))return;
     busy('Gruppe wird gelöscht …');
-    try{for(const p of ps){for(const x of S.pins.filter(x=>x.planId===p.id)){await S.db.doc('pins/'+x.id).delete();await delAssets(photoIds(x))}
+    try{for(const p of sub){for(const x of S.pins.filter(x=>x.planId===p.id)){await S.db.doc('pins/'+x.id).delete();await delAssets(photoIds(x))}
         await S.db.doc('plans/'+p.id).delete();await delAssets([p.assetId,p.thumbId])}
-      if(ls.get('vo_grp_'+S.pid)===g)ls.set('vo_grp_'+S.pid,null)}
+      const lg=normG(ls.get('vo_grp_'+S.pid));if(lg===g||lg.startsWith(g+' / '))ls.set('vo_grp_'+S.pid,null)}
     catch(e){toast('Fehler: '+errMsg(e))}finally{idle()}
   }
 }
