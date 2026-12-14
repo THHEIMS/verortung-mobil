@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verteilungsnetz Erfurt</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Verteilungsnetz">
+<meta name="theme-color" content="#1f5faf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="offline.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlich, technisch, wie ein Anlagen-Explorer im Leitstand
+   IDEA: Einlinien-Übersichtsschaltplan, der sich aufklappen lässt
+   PICTURE: der Verteilungsbaum NSHV → Feld → UV → ISP selbst, links groß; rechts die Detailkarte
+   COLOUR and TYPE: Eis #dff1f7 / Tinte #06222e, Akzent Pink für ISP-Einspeisung, Gelb = Mieterausbau; Space Grotesk + Inter
+   LAYOUT: Kopf mit Kennzahlen, Werkzeugleiste, zwei Spalten Baum | Details, unter 900px gestapelt */
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#ffffff;--ink:#1c2b33;--mut:#5f6f77;--line:#dfe5e9;--acc:#e8336f;--blue:#1f63b8;--mieter:#fff3b0;--hov:#f0f5f8;--selbg:#e3eefb}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(26px,3.4vw,40px);text-wrap:balance}
+h2{font-size:22px}h3{font-size:16px;margin:18px 0 6px}
+header{padding:24px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+.kpi{display:flex;gap:28px;flex-wrap:wrap}.kpi div{font-size:13px;color:var(--mut)}.kpi b{display:block;font:700 28px "Space Grotesk",sans-serif;color:var(--ink)}
+.bar{padding:8px max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+select{font:16px Inter,sans-serif;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}select:focus-visible{outline:3px solid var(--acc)}
+input[type=search]{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:min(320px,100%)}
+button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,.row:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(220px,var(--lw,45%)) 12px minmax(0,1fr);gap:4px;padding:16px max(4vw,16px) 40px}
+#split{cursor:col-resize;border-radius:6px;position:relative;touch-action:none}#split::after{content:"";position:absolute;left:4px;width:4px;top:0;bottom:0;margin:auto;height:60px;border-radius:2px;background:var(--line)}#split:hover::after,#split.drag::after,#split:focus-visible::after{background:var(--acc)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#split{display:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+#tree{max-height:calc(100vh - 140px);overflow:auto;padding:8px}
+#detail{max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:70px}
+@media(max-width:900px){#tree,#detail{max-height:none;position:static}}
+.row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.row:hover{background:var(--hov)}.row.sel{background:var(--ink);color:var(--bg)}
+.tw{width:18px;text-align:center;color:var(--mut);flex:none}
+.kids{margin-left:14px;border-left:1px dotted var(--line);padding-left:4px}
+.n-nshv{font:700 15px "Space Grotesk",sans-serif}.n-feld{color:var(--mut);font-size:13px}
+.tag{font-size:11px;padding:1px 6px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}
+.tag.m{background:var(--mieter);color:var(--ink);border-color:transparent}
+.tag.np{border-style:dashed}
+.tag.isp{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tag.q{font-family:ui-monospace,monospace}
+.row.sel .tag{color:inherit}
+.isprow{color:var(--acc);font-weight:600}
+.path{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:10px 0}
+.path a{padding:4px 8px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px;cursor:pointer}
+.path span{color:var(--mut)}
+dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:4px 12px;margin:10px 0}dt{color:var(--mut);font-size:13px}dd{margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}th{text-align:left;color:var(--mut);font-weight:500;border-bottom:1px solid var(--line);padding:4px 6px}td{border-bottom:1px solid var(--line);padding:4px 6px;vertical-align:top}
+.scroll{overflow-x:auto}
+.s-eindeutig{color:var(--acc);font-weight:600}.s-wahrscheinlich{color:var(--blue)}.s-möglich{color:var(--mut)}
+.res td{color:var(--mut)}
+a.lk{color:var(--blue);cursor:pointer;text-decoration:underline}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.empty{color:var(--mut);padding:20px 4px}
+.note{font-size:12px;color:var(--mut);margin-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mut);padding:0 max(4vw,16px)}
+
+.cab{background:linear-gradient(#c9ced2,#aeb4b9);border-radius:10px;padding:12px;box-shadow:inset 0 0 0 2px #8d959b,0 6px 14px rgba(0,0,0,.25);margin:12px 0}
+.cab-in{background:#e9ecee;border:2px solid #7b848a;border-radius:4px;padding:10px 8px 6px;color:#1a2a30}
+.cab-h{display:flex;justify-content:space-between;gap:8px;font:600 12px Inter,sans-serif;margin-bottom:6px;flex-wrap:wrap}
+.plate{background:#1b2b31;color:#e9f2f5;font:700 13px "Space Grotesk",sans-serif;padding:3px 10px;border-radius:3px}
+.rails{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end}.rails.top{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed #b5bcc1}.rail{display:flex;flex-direction:column;border-left:1px solid #b5bcc1;padding-left:3px}.rail .row2{display:flex;flex-wrap:wrap}
+.rail-l{font:500 10px Inter,sans-serif;color:#56646b;margin:0 0 2px;white-space:nowrap;max-width:calc(var(--w)*34px + 40px);overflow:hidden;text-overflow:ellipsis}
+.mod{position:relative;width:calc(var(--u)*34px);height:92px;padding:0 1px;cursor:pointer;flex:none;margin-bottom:4px}
+.mod::before{content:"";position:absolute;left:0;right:0;top:40px;height:12px;background:linear-gradient(#d5d9dc,#9aa1a6);z-index:0}
+.mb{position:relative;z-index:1;height:100%;background:#fbfbfb;border:1px solid #9aa1a6;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 1px;overflow:hidden}
+.mb .bmk{font:600 8px ui-monospace,monospace;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;background:#fff7c2;padding:0 2px;border-radius:2px}
+.mb .tg{width:10px;height:22px;background:#333;border-radius:2px;box-shadow:inset 0 -9px 0 #1a1a1a}
+.mb .rt{font:700 9px Inter,sans-serif;white-space:nowrap;max-width:100%;overflow:hidden}
+.mod.grp .mb{background:#f2f5f7}.mod.fi .tb{width:9px;height:9px;border-radius:50%;background:#f3c623;border:1px solid #8a6c00}
+.mod.ein .mb{background:#d8dde0}.mod.hs .tg{width:24px;height:26px;background:#c0262c;box-shadow:none;border-radius:4px}
+.mod.res .mb{background:#eceeef;border-style:dashed;opacity:.75}
+.mod.isp .mb{outline:2px solid var(--acc);outline-offset:-2px}
+.mod.sub .mb{outline:2px solid var(--blue);outline-offset:-2px}
+.mod.glt .mb::after{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#1f5faf}
+.mod.on .mb{box-shadow:0 0 0 3px var(--ink)}
+.mod:focus-visible{outline:3px solid var(--acc)}
+.cinfo{background:var(--hov);border-radius:8px;padding:10px;font-size:13px;min-height:48px;margin-top:8px}
+.clg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--mut);margin-top:6px}
+.clg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.stline{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:8px;color:var(--mut)}.stline input{width:18px;height:18px;vertical-align:-3px}
+.stbtns{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.stb[aria-pressed=true].stb-aktiv{background:#2b8a3e;border-color:#2b8a3e;color:#fff}.stb[aria-pressed=true].stb-abgeklemmt{background:#f08c00;border-color:#f08c00;color:#fff}.stb[aria-pressed=true].stb-rueckbau{background:#c0262c;border-color:#c0262c;color:#fff}
+.cadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.cadd textarea{flex:1 1 220px;font:15px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-height:44px}
+.clist{list-style:none;margin:6px 0 0;padding:0}.clist li{border-top:1px solid var(--line);padding:6px 0;position:relative}.cm{font-size:11px;color:var(--mut);margin-right:6px}.cdel{min-height:28px;font-size:11px;padding:0 8px;position:absolute;right:0;top:4px}
+.mod.st-abgeklemmt .mb{background:#ffe8cc}.mod.st-abgeklemmt .tg{box-shadow:inset 0 9px 0 #f08c00}
+.mod.st-rueckbau .mb{background:repeating-linear-gradient(45deg,#ffd6d6 0 5px,#fff 5px 10px);border-color:#c0262c}
+.tag.sa{background:#f08c00;color:#fff;border-color:#f08c00}.tag.sr{background:#c0262c;color:#fff;border-color:#c0262c}
+.s2-abgeklemmt{color:#d9480f;font-weight:600}.s2-rueckbau{color:#c0262c;font-weight:600}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:20;font-size:14px}
+.vbx{border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 10px}
+.vbx>summary{cursor:pointer;font:700 16px "Space Grotesk",sans-serif;padding:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vbx>summary .sp{flex:1}
+.vbs{border-top:1px solid var(--line);padding:6px 0}
+.vbs>summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+.vbs ul{margin:4px 0 6px;padding-left:18px;font-size:13px}
+.vbl{list-style:none;padding:0!important;margin:4px 0!important}
+.vbi{border-bottom:1px dotted var(--line)}
+.vbi>summary{cursor:pointer;display:flex;gap:8px;align-items:center;padding:5px 2px;font-size:14px;list-style:none}
+.vbi>summary::-webkit-details-marker{display:none}
+.vbi>summary::before{content:"▸";color:var(--mut);width:12px;flex:none}.vbi[open]>summary::before{content:"▾"}
+.vbi>summary:hover{background:var(--hov)}
+.vbi>summary .t{flex:1}
+.vbi .in{padding:2px 0 8px 20px;font-size:13px;color:var(--mut)}
+.vbi .in table{margin-top:4px}
+.pl{font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--blue);color:var(--blue);white-space:nowrap}
+.pl.no{border-color:var(--line);color:var(--mut);border-style:dashed}
+.pbtn{min-height:32px;font-size:12px;padding:0 10px}
+.vbg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:13px;margin:4px 0 6px}.vbg span:nth-child(2n){text-align:right;font-variant-numeric:tabular-nums}
+#pv{position:fixed;inset:3vh 3vw;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden}
+#pv[hidden]{display:none}
+#pvbg{position:fixed;inset:0;background:rgba(6,34,46,.55);z-index:29}#pvbg[hidden]{display:none}
+.pv-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line)}
+.pv-bar .sp{flex:1}
+#pv-tabs{display:flex;gap:4px;flex-wrap:wrap}#pv-tabs button{min-height:32px;font-size:12px}
+#pv-v{flex:1;overflow:hidden;position:relative;background:#f4f4f2;cursor:grab;touch-action:none}#pv-v.drag{cursor:grabbing}
+#pv-c{position:absolute;left:0;top:0;transform-origin:0 0}
+#pv-c img,#pv-c svg{position:absolute;left:0;top:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+#pv.bma .pv-lg{display:none}
+.pv-lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);padding:6px 12px;border-top:1px solid var(--line)}
+.pv-lg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-2px}
+@keyframes pvp{0%,100%{opacity:1}50%{opacity:.35}}.pv-mk{animation:pvp 1.4s ease-in-out 3}
+@media(prefers-reduced-motion:reduce){.pv-mk{animation:none}}
+@media(max-width:700px){#pv{inset:0;border-radius:0}}
+.row.sel .tag.k{color:#1b5e20}
+.mod.k-sf .mb{background:#b7e4c0;border-color:#2b8a3e}.mod.k-on .mb{background:#ffc9c9;border-color:#c0262c}.mod.k-q .mb{background:#ffd8a8;border-color:#e8590c}
+.mod.k-sf.st-rueckbau .mb,.mod.k-on.st-rueckbau .mb,.mod.k-q.st-rueckbau .mb{border:2px dashed #c0262c}
+.kb{position:absolute;top:30px;left:1px;z-index:2;font:700 7px/1 Inter,sans-serif;padding:2px 2px;border-radius:2px;color:#fff;pointer-events:none}
+.kb-sf{background:#2b8a3e}.kb-ga{background:#1f5faf}.kb-of{background:#868e96}
+.kq{position:absolute;top:30px;right:1px;z-index:2;width:9px;height:9px;border-radius:50%;background:#f08c00;color:#fff;font:700 7px/9px Inter,sans-serif;text-align:center;pointer-events:none}
+.tag.k{background:#e6f4ea;color:#1b5e20;border-color:#2b8a3e}.tag.k0{border-color:#868e96}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 10px}.kgrid div{background:var(--hov);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--mut)}.kgrid b{display:block;font:700 20px "Space Grotesk",sans-serif;color:var(--ink)}
+.kst-sf{color:#2b8a3e;font-weight:600}.kst-ga{color:var(--blue);font-weight:600}.kst-of{color:var(--mut)}
+.kq-l{list-style:none;padding:0;margin:4px 0}.kq-l li{border-top:1px solid var(--line);padding:6px 0;font-size:13px}.kq-l li.ok{opacity:.6}.kq-l .o{font-size:11px;color:var(--mut);display:block}
+header{padding:10px max(2vw,12px) 4px;gap:4px 16px;align-items:baseline;justify-content:flex-start}
+h1{font-size:20px}header .sub{font-size:12px;color:var(--mut);flex:1}
+.kpi{gap:14px}.kpi div{font-size:12px}.kpi b{display:inline;font-size:15px;margin-right:3px}
+.bar{padding:6px max(2vw,12px);gap:6px;flex-wrap:wrap}
+.bar button,.bar select{min-height:32px;font-size:13px;padding:0 10px}.bar input[type=search]{padding:6px 10px;font-size:14px;width:min(200px,100%)}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:8px 0 0 8px;margin-left:0}.seg button:last-child{border-radius:0 8px 8px 0}
+.chk{font-size:13px;color:var(--mut);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.chk input{width:16px;height:16px}
+.bar .sp{flex:1}.dbst{font-size:11px;color:var(--mut)}.ib{min-width:34px;padding:0 8px!important}
+main{padding:8px max(2vw,12px) 24px}
+#tree,#detail{max-height:calc(100vh - 100px)}#detail{top:52px}
+.row{padding:2px 6px;font-size:14px}
+.fdd{position:relative}.fpan{position:absolute;top:38px;left:0;z-index:25;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 16px;width:min(680px,92vw)}.fpan[hidden]{display:none}
+.fpan fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.fpan legend{font-weight:600;font-size:13px;margin-bottom:4px}.fpan label{font-size:13px;display:flex;gap:6px;align-items:center;min-height:26px;cursor:pointer}.fpan input{width:16px;height:16px}
+.fact{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:8px}
+.dh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dh h2{margin-right:4px}
+#detail .path{margin:6px 0}#detail .path a{padding:2px 6px;font-size:12px}#detail .path span{font-size:12px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px;font-size:13px;margin:4px 0 8px}.facts span{display:block;font-size:11px;color:var(--mut)}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:2px solid var(--line);margin:6px 0 8px;overflow:visible;position:sticky;top:-14px;background:var(--panel);z-index:3;padding-top:4px}
+.tabs button{border:0;border-radius:6px 6px 0 0;min-height:34px;font-size:13px;background:transparent;color:var(--mut);white-space:nowrap;margin-bottom:-2px;border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--acc);background:var(--hov)}
+.tabp>.vbx{border:0;padding:0;margin:0}.tabp>.vbx>summary{padding:2px 0 6px;font-size:14px}.tabp h3:first-child{margin-top:4px}
+#detail .cab{margin:4px 0 8px}
+.sch{padding:4px 0 6px;font-size:13px}
+.s-src{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-family:ui-monospace,monospace;font-size:12px;background:var(--hov)}.s-src[data-n]{cursor:pointer;text-decoration:underline}
+.s-v{width:0;height:16px;border-left:3px solid var(--ink);margin-left:22px}
+.s-uv{display:inline-block;background:var(--ink);color:var(--bg);font:700 14px "Space Grotesk",sans-serif;padding:6px 14px;border-radius:4px}
+.s-bus{margin-left:22px;padding:0}
+.s-br{display:flex;align-items:flex-start;position:relative;padding:5px 0 5px 22px}.s-br::before{content:"";position:absolute;left:0;top:16px;width:20px;border-top:3px solid var(--ink)}.s-br::after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:3px solid var(--ink)}.s-br:last-child::after{bottom:auto;height:19px}
+.s-ab{flex:none;min-width:52px;text-align:center;border:1.5px solid var(--ink);border-radius:3px;padding:2px 6px;font:600 11px ui-monospace,monospace;background:#fff7c2;color:#1a2a30;margin-top:4px}.s-ab.glt{background:var(--hov);color:var(--ink)}
+.s-body{flex:1;min-width:0;padding-left:0}.s-vb{font-size:11px;color:var(--mut);padding:0 0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-tg{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px}
+.s-ln{width:26px;border-top:2px solid var(--ink)}.s-wahrscheinlich{border-top-style:dashed}.s-möglich{border-top-style:dotted;border-top-width:3px}.s-ein{border-top-width:3px;border-top-color:var(--acc)}
+.sb{border:2px solid;border-radius:5px;padding:2px 8px;font-weight:600;font-size:12px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.sb-uv{border-color:var(--blue);color:var(--blue)}.sb-isp{border-color:var(--acc);color:var(--acc)}.sb-isp.ein{background:var(--acc);color:#fff}.sb-glt{border-color:#868e96;color:var(--mut);cursor:help;font-weight:500}
+#kall.warn{background:#e8590c;border-color:#e8590c;color:#fff}
+table.ov tr[data-hall],table.ov tr[data-n]{cursor:pointer}table.ov tr[data-hall]:hover td,table.ov tr[data-n]:hover td{background:var(--hov)}table.ov td.bc{white-space:nowrap}table.ov td{vertical-align:middle}.mut{color:var(--mut);font-size:11px}
+tr.grp td{background:var(--hov);font-weight:600}
+.row.sel{background:var(--selbg)!important;color:var(--ink)!important;box-shadow:inset 3px 0 0 var(--blue)}.row.sel .tag{color:inherit}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.card{border-color:var(--line);box-shadow:0 1px 2px rgba(20,40,50,.05)}
+.bar{background:#fff;border-bottom:1px solid var(--line)}header{background:#fff}
+.cab{background:#e9edf0;box-shadow:inset 0 0 0 1px #c8d0d6;padding:8px}.cab-in{background:#fbfcfd;border:1px solid #c8d0d6}
+.mb{border-color:#c3cbd1}.tag{border-color:#cfd8de}
+.s-uv{background:var(--blue);color:#fff}.plate{background:#33444c}
+#tree,#detail{scrollbar-width:thin}
+.bar h1{font-size:17px;margin-right:10px;white-space:nowrap}
+.mpan{position:absolute;right:0;top:38px;z-index:25;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;min-width:240px}.mpan[hidden]{display:none}.mpan button{border:0;text-align:left;justify-content:flex-start;background:transparent}.mpan button:hover{background:var(--hov)}
+#tree{padding:6px 4px}.kids{margin-left:12px;border-left:1px solid var(--line);padding-left:2px}
+.row{gap:6px;padding:3px 8px;min-height:30px}.row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.row.np .nm{color:var(--mut);font-style:italic}
+.n-hall{font:600 14px Inter,sans-serif;margin-top:6px;border-bottom:1px solid var(--line);border-radius:0}.n-hall .cnt{font-size:12px;color:var(--mut);font-weight:400}
+.mi{font:700 10px Inter,sans-serif;background:var(--mieter);color:#5a4f12;border-radius:3px;padding:1px 4px}
+.ii{font-size:11px;color:var(--acc);font-weight:600;white-space:nowrap}
+.ci{font:700 10px Inter,sans-serif;background:#f08c00;color:#fff;border-radius:8px;padding:1px 6px}
+.ind{display:inline-flex;align-items:center;gap:4px;width:92px;justify-content:flex-end;flex:none}
+.pb{display:inline-block;width:52px;height:6px;border-radius:3px;background:#ffd6d6;overflow:hidden}.pb i{display:block;height:100%;background:#2b8a3e}.pv{font-size:11px;color:var(--mut);width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.isprow .nm{color:var(--acc);font-weight:600}.isprow small{color:var(--mut);font-weight:400}
+@media(max-width:600px){header .sub{display:none}}
+@media(max-width:600px){.bar{position:static}table{font-size:12px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}dl{grid-template-columns:minmax(0,1fr)}}
+.bd{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin-right:6px;vertical-align:-1px}.b-ein{background:#2b8a3e}.b-aus{background:#d6336c;background:#c92a2a}.b-still{background:#adb5bd}
+.c-ein{color:#2b8a3e!important}.c-aus{color:#c92a2a!important}.c-q{color:#e8590c!important}.bq{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#fd7e14;color:#fff;font:700 10px sans-serif;margin-left:4px}
+.bsb{display:inline-flex;width:90px;height:8px;border-radius:4px;overflow:hidden;background:#e9ecef;vertical-align:middle}.bsb i{display:block;height:100%}
+.bact{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px;font-size:12px}.bact input{min-height:32px;font-size:12px;padding:0 6px;border:1px solid var(--line);border-radius:6px}.bact #bkom{flex:1;min-width:160px}
+.bi{margin-left:auto;font-size:11px;color:var(--mut)}
+.tsc{overflow:auto;max-width:100%;padding:4px 0}.tsvg{display:block;font:12px Inter,sans-serif}.tsvg .tl{fill:none;stroke:#8a99a3;stroke-width:1.4}.tsvg .td{stroke-dasharray:4 3}.tsvg .tnet{stroke:var(--blue);stroke-width:3}
+.tn rect{fill:#fff;stroke:#8a99a3;stroke-width:1.3}.tn text{fill:var(--ink)}.tn .tb{fill:var(--mut);font-size:10.5px}.tn .tbig{font:700 14px "Space Grotesk",sans-serif}.tn[data-n],.tn[data-i],.tn[data-mg],.tn[data-bmz]{cursor:pointer}.tn[data-n]:hover rect,.tn[data-i]:hover rect,.tn[data-bmz]:hover rect{stroke-width:2.5}
+.n-src rect{fill:#eef1f4}.n-uv rect{stroke:var(--blue);stroke-width:1.8}.n-m rect{fill:var(--mieter)}.n-ab rect{fill:#ffe8cc}.n-isp rect{stroke:var(--acc);stroke-width:1.8}.n-bmz rect{stroke:#c92a2a;stroke-width:2}.n-bma rect{stroke:#c92a2a}.n-spr rect{stroke:#1971c2}.n-out rect{fill:#f8f9fa}.n-in rect{fill:#f8f9fa;stroke-dasharray:3 2}.n-cur rect{fill:var(--selbg);stroke-width:2.5}.n-mg.b-aus rect{fill:#ffe3e3}
+.clg i.lg-n{background:#eef1f4;border:1px solid #8a99a3}.clg i.lg-uv{border:2px solid var(--blue)}.clg i.lg-m{background:var(--mieter);border:2px solid var(--blue)}.clg i.lg-isp{border:2px solid var(--acc)}.clg i.lg-bma{border:2px solid #c92a2a}
+.lps{display:grid;gap:4px;margin:4px 0}.lp{display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:start}.lpn{font-size:12px;font-weight:600;padding-top:3px}.lpw{display:flex;flex-wrap:wrap;gap:3px;border-left:3px solid #c92a2a;border-bottom:2px solid #c92a2a;border-radius:0 0 0 6px;padding:0 0 5px 6px}.lpz{font-size:10px;color:#c92a2a;align-self:center}
+.mgc{font:11px ui-monospace,monospace;padding:1px 4px;border-radius:3px;border:1px solid;cursor:pointer;text-decoration:none;color:var(--ink)}.mgc.k-atm,.clg i.lg-atm{background:#e7f5ff;border-color:#74c0fc}.mgc.k-dkm,.clg i.lg-dkm{background:#fff4e6;border-color:#ffa94d}.mgc.k-spr,.clg i.lg-spr{background:#e6fcf5;border-color:#38d9a9}.mgc.k-st,.clg i.lg-st{background:#f3f0ff;border-color:#b197fc}.mgc.b-aus,.clg i.lg-aus{background:#c92a2a;color:#fff;border-color:#c92a2a}.mgc.b-still{opacity:.45}
+summary label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:600}
+.gsvg .zl{font:700 12px Inter,sans-serif;fill:var(--ink)}.gsvg .zl2{font-size:10.5px;fill:var(--mut)}.gsvg .ch{font:700 12px Inter,sans-serif;fill:var(--ink)}.gsvg .zb{stroke:#ced4da}.gsvg .cb{stroke:#dee2e6;stroke-dasharray:3 3}
+.ge{fill:none;stroke-width:1.4;opacity:.8}.ge-el{stroke:var(--blue)}.ge-msr{stroke:var(--acc)}.ge-bma{stroke:#c92a2a}.ge-bk{stroke:#c92a2a;stroke-dasharray:4 3}.ge.gx{stroke-width:1.8;opacity:1}.ge-el.gx{stroke:#f08c00}
+.n-dv rect{stroke:#5f3dc4;stroke-width:1.6}.zsel{min-height:30px;font-size:12px}
+.bpl .pbtn{min-height:28px;padding:0 8px}
+h3 label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="bar">
+  <h1 id="ovh" title="Hallenübersicht" style="cursor:pointer">Verteilungsnetz Erfurt</h1><button id="ovb" data-ov="1">Übersicht</button><div id="kpi" hidden></div>
+  <input type="search" id="q" placeholder="Suche …" aria-label="Suche: UV, ISP, Verbraucher">
+  <div class="seg" role="group" aria-label="Ansicht"><button id="v-hall" aria-pressed="true">Hallen</button><button id="v-isp" aria-pressed="false">ISP</button><button id="v-bma" aria-pressed="false">BMA</button></div>
+  <div class="fdd"><button id="fbtn" aria-expanded="false" aria-controls="fpan">Filter <span id="fcnt" class="tag"></span> ▾</button>
+  <div id="fpan" class="fpan" hidden>
+   <fieldset><legend>Halle</legend><label><input type="checkbox" data-f="h" value="1" checked> Halle 1</label><label><input type="checkbox" data-f="h" value="2" checked> Halle 2</label><label><input type="checkbox" data-f="h" value="3" checked> Halle 3</label><label><input type="checkbox" data-f="h" value="4" checked> Halle 4</label><label><input type="checkbox" data-f="h" value="5" checked> Halle 5</label><label><input type="checkbox" data-f="h" value="0" checked> Außen / sonstige</label></fieldset>
+   <fieldset><legend>Ausbau</legend><label><input type="checkbox" data-f="a" value="g" checked> Grundausbau</label><label><input type="checkbox" data-f="a" value="m" checked> Mieterausbau</label></fieldset>
+   <fieldset><legend>Unterlage</legend><label><input type="checkbox" data-f="p" value="p" checked> mit Plan</label><label><input type="checkbox" data-f="p" value="np" checked> ohne Plan (nur Aufnahme 2024)</label></fieldset>
+   <fieldset><legend>Kaiser-Stand</legend><label><input type="checkbox" data-f="k" value="ok" checked> vollständig spannungsfrei / Grundausbau</label><label><input type="checkbox" data-f="k" value="tw" checked> teilweise bearbeitet</label><label><input type="checkbox" data-f="k" value="no" checked> noch nicht bearbeitet</label><label><input type="checkbox" data-f="k" value="q" checked> mit offenen Fragen</label><label><input type="checkbox" data-f="k" value="x" checked> nicht in Kaiser-Liste</label></fieldset>
+   <fieldset><legend>Status in der App</legend><label><input type="checkbox" data-f="s" value="none" checked> ohne abgeklemmte / Rückbau-Kreise</label><label><input type="checkbox" data-f="s" value="ab" checked> mit abgeklemmten Kreisen</label><label><input type="checkbox" data-f="s" value="rb" checked> mit Rückbau-Kreisen</label></fieldset>
+   <div class="fact"><button id="fall">Alle</button><button id="fnone">Keine</button><button id="fclose">Schließen</button></div>
+  </div></div>
+  <span class="sp"></span><span id="dbst" class="dbst"></span>
+  <button id="kall" title="Alle von Kaiser als spannungsfrei gemeldeten Stromkreise (alle UVs) auf „Abgeklemmt“ setzen">Kaiser übernehmen</button><div class="fdd"><button id="mbtn" class="ib" aria-expanded="false" aria-label="Weitere Aktionen" title="Weitere Aktionen">⋯</button><div id="mpan" class="mpan" hidden><button id="exp">Alles aufklappen</button><button id="col">Alles zuklappen</button><button id="csvb">Status-Liste als CSV kopieren</button></div></div>
+</div>
+<main>
+  <section class="card" id="tree" aria-label="Baum"><div class="empty">Daten werden geladen …</div></section>
+  <div id="split" role="separator" aria-orientation="vertical" aria-label="Breite verschieben" tabindex="0" title="Ziehen, um die Breite zu ändern (Doppelklick: zurücksetzen)"></div>
+  <section class="card" id="detail" aria-live="polite"><div class="empty">Element im Baum wählen, um Zuleitung, Versorgungsbereich, ISP-Anbindung und Abgänge zu sehen.</div></section>
+</main>
+<div id="pvbg" hidden></div>
+<div id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-t">
+  <div class="pv-bar"><b id="pv-t">Grundriss</b><span id="pv-sub" style="font-size:13px;color:var(--mut)"></span><span class="sp"></span><span id="pv-tabs"></span><button id="pv-m" aria-label="Verkleinern">−</button><button id="pv-p" aria-label="Vergrößern">+</button><button id="pv-f">Einpassen</button><button id="pv-x">Schließen</button></div>
+  <div id="pv-v"><div id="pv-c"><img id="pv-i" alt="Grundriss"><svg id="pv-s" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+  <div class="pv-lg"><span><i style="background:#ff2e7e"></i>Standort Verteiler</span><span><i style="background:rgba(31,95,175,.35);border:2px solid #1f5faf"></i>Versorgungsbereich (Raum / Achse)</span><span><i style="background:rgba(31,95,175,.1);border:2px dashed #1f5faf"></i>ganze Ebene / Bereich</span><span>Mausrad: Zoom · Ziehen: verschieben · Esc: schließen</span></div>
+</div>
+<script>
+{
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+let curH=null,hall='',D,UV,ISP,L,kids={},feeds={},open=new Set(),sel=null,view='hall',fa='all',showNP=true,q='';
+const isM=n=>(UV[n]?.ausbau||'').startsWith('Mieter');
+const feldOf=a=>{const m=/^F(\d+)/.exec(a||'');return m?'Feld '+m[1]:'Feld ?'};
+const qOf=a=>(a||'').replace(/^F\d+\s*/,'')||a;
+function init(){
+  UV=D.uv;ISP=D.isp;L=D.links;
+  for(const u of Object.values(UV))if(u.rows&&u.head&&!u.head.some(Boolean)&&u.rows[0]?.[1]==='BMK'){u.head=u.rows[0];u.hr=1}
+  for(const [n,u] of Object.entries(UV)){let h=/^\d$/.test(u.halle||'')?u.halle:(/^(\d)/.exec(n)||[])[1];if(!h){const m=/Halle (\d)/.exec(u.vb||'');h=m?m[1]:(n==='UV Kühlgeräte Küche'?'2':'0')}u.h=h==='0'?'0':h}
+  for(const i of Object.values(ISP)){const hs=new Set([...(i.vb||'').matchAll(/Halle (\d)/g)].map(m=>m[1]));const d=/ISP (\d)/.exec(i.name)[1];if(d!=='0')hs.add(d);i.hs=hs}
+  for(const [n,u] of Object.entries(UV)){let p=u.parent;if(p.startsWith('NSHV'))p=p+'|'+feldOf(u.abg);(kids[p]=kids[p]||[]).push(n)}
+  for(const k in kids)kids[k].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+  for(const l of L)if(l.art.startsWith('Einspeisung'))(feeds[l.uv]=feeds[l.uv]||[]).push(l);
+  const nUV=Object.keys(UV).length,nM=Object.keys(UV).filter(isM).length,nF=Object.values(feeds).flat().length;
+  $('kpi').innerHTML=[[nUV,'Verteilungen'],[nM,'davon Mieterausbau'],[Object.keys(ISP).length,'ISP-Schränke'],[nF,'ISP-Einspeisungen aus UV']].map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join('');
+  ['NSHV 1','NSHV 2','NSHV 3'].forEach(n=>open.add(n));['H1','H2','H3','H4','H5','H0'].forEach(n=>open.add(n));
+  render();showOv();
+}
+const FS={};function fGet(){for(const k of ['h','a','p','k','s'])FS[k]=new Set([...document.querySelectorAll(`[data-f="${k}"]:checked`)].map(x=>x.value));
+  const tot=document.querySelectorAll('[data-f]').length,on=document.querySelectorAll('[data-f]:checked').length;$('fcnt').textContent=on===tot?'alle':(tot-on)+' aus';$('fcnt').className='tag'+(on===tot?'':' sa')}
+function kCat(n){const s=kSum(n);if(!s)return 'x';const qn=KA.uv[n].rows.some(r=>r.fr);const c=!s.tot||(!s.sf&&!s.ga)?'no':s.of===0?'ok':'tw';return qn?[c,'q']:[c]}
+function vis(n){const u=UV[n];if(!FS.h)fGet();if(!FS.h.has(u.h))return false;if(!FS.a.has(isM(n)?'m':'g'))return false;if(!FS.p.has(u.plan?'p':'np'))return false;
+  if(FS.k.size<5){const c=[].concat(kCat(n));if(!c.some(x=>FS.k.has(x)))return false}
+  if(FS.s.size<3){const c=cnt(n),t=[];if(!c.abgeklemmt&&!c.rueckbau)t.push('none');if(c.abgeklemmt)t.push('ab');if(c.rueckbau)t.push('rb');if(!t.some(x=>FS.s.has(x)))return false}
+  return true}
+function hay(n){const u=UV[n];return (n+' '+(u.vb||'')+' '+(u.zul||'')+' '+(feeds[n]||[]).map(f=>f.ziel).join(' ')).toLowerCase()}
+function sub(n){return (kids[n]||[])}
+function match(n){if(!q)return true;if(hay(n).includes(q))return true;return sub(n).some(match)}
+function anyVis(n){return vis(n)||sub(n).some(anyVis)}
+function uvRow(n,depth){
+  const u=UV[n],ch=sub(n).filter(c=>(curH==null||UV[c].h===curH)&&anyVis(c)&&match(c)),f=feeds[n]||[];
+  const has=ch.length+f.length>0,o=open.has(n)||(q&&has),c=cnt(n),ks=kSum(n);
+  const kb=ks?(ks.tot&&(ks.sf||ks.ga)?`<span class="pb" title="Kaiser: ${ks.sf} spannungsfrei, ${ks.ga} Grundausbau, ${ks.of} in Betrieb"><i style="width:${Math.round(100*(ks.sf+ks.ga)/ks.tot)}%"></i></span><span class="pv">${Math.round(100*(ks.sf+ks.ga)/ks.tot)} %</span>`:'<span class="pb" title="Kaiser: noch nicht bearbeitet"></span><span class="pv">–</span>'):'';
+  let h=`<div class="row${sel===n?' sel':''}${u.plan?'':' np'}"${vis(n)?'':' style="opacity:.45"'} tabindex="0" data-n="${esc(n)}" title="${esc((u.zul||'')+(u.plan?'':' · ohne Plan'))}"><span class="tw" data-t="${esc(n)}">${has?(o?'▾':'▸'):''}</span><span class="nm">${esc(n)}</span>${isM(n)?'<span class="mi" title="Mieterausbau">M</span>':''}`
+   +(f.length?`<span class="ii" title="speist ${esc([...new Set(f.map(x=>x.ziel))].join(', '))}">${esc([...new Set(f.map(x=>x.ziel))].join(', '))}</span>`:'')
+   +(c.abgeklemmt||c.rueckbau?`<span class="ci" title="abgeklemmt ${c.abgeklemmt} · Rückbau ${c.rueckbau}">${c.abgeklemmt+c.rueckbau}</span>`:'')
+   +`<span class="ind">${kb}</span></div>`;
+  if(has&&o){h+='<div class="kids">'+f.map(x=>`<div class="row isprow${sel===x.ziel?' sel':''}" tabindex="0" data-i="${esc(x.ziel)}"><span class="tw">⇢</span><span class="nm">${esc(x.ziel)} <small>${esc(ISP[x.ziel]?.schrank||'')}</small></span></div>`).join('')+ch.map(c=>uvRow(c,depth+1)).join('')+'</div>'}
+  return h;
+}
+function renderNet(){
+  let h='';
+  for(const ns of ['NSHV 1','NSHV 2','NSHV 3','unbekannt']){
+    const felder=Object.keys(kids).filter(k=>k.startsWith(ns+'|')).sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+    const tops=ns==='unbekannt'?(kids['unbekannt']||[]):[];
+    const groups=ns==='unbekannt'?[['',tops]]:felder.map(f=>[f,kids[f]]);
+    const body=groups.map(([f,list])=>{const l=list.filter(c=>anyVis(c)&&match(c));if(!l.length)return'';
+      const inner=l.map(c=>uvRow(c,2)).join('');
+      return f?`<div class="row n-feld" data-t="${esc(f)}"><span class="tw">${open.has(f)||q?'▾':'▸'}</span>${esc(f.split('|')[1])} <span class="tag">${l.length}</span></div>${open.has(f)||q?'<div class="kids">'+inner+'</div>':''}`:inner}).join('');
+    if(!body)continue;
+    const o=open.has(ns)||q;
+    h+=`<div class="row n-nshv" data-t="${esc(ns)}"><span class="tw">${o?'▾':'▸'}</span>${ns==='unbekannt'?'Einspeisung nicht dokumentiert':esc(ns)}</div>${o?'<div class="kids">'+body+'</div>':''}`;
+  }
+  $('tree').innerHTML=h||'<div class="empty">Keine Treffer.</div>';
+}
+function renderIsp(){
+  const list=Object.values(ISP).filter(i=>{if(!FS.h)fGet();return FS.h.size===6||[...i.hs].some(h=>FS.h.has(h))}).filter(i=>!q||(i.name+' '+i.schrank+' '+i.vb+' '+i.anlagen.join(' ')).toLowerCase().includes(q));
+  $('tree').innerHTML=list.map(i=>{const f=L.filter(l=>l.ziel===i.name&&l.art.startsWith('Einspeisung'));
+    return `<div class="row${sel===i.name?' sel':''}" tabindex="0" data-i="${esc(i.name)}"><span class="tw">▣</span><b>${esc(i.name)}</b> <span>${esc(i.schrank)}</span>${f.length?`<span class="tag isp">← ${esc(f.map(x=>x.uv).join(', '))}</span>`:'<span class="tag np">Einspeisung ?</span>'}</div>`}).join('')||'<div class="empty">Keine Treffer.</div>';
+}
+const HL={'1':'Halle 1','2':'Halle 2','3':'Halle 3','4':'Halle 4','5':'Halle 5','0':'Außen / sonstige'};
+function renderHall(){let h='';
+  for(const hh of ['1','2','3','4','5','0']){if(FS.h&&!FS.h.has(hh))continue;
+    const tops=Object.keys(UV).filter(n=>UV[n].h===hh&&!(UV[UV[n].parent]&&UV[UV[n].parent].h===hh)).sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+    curH=hh;const l=tops.filter(c=>anyVisH(c,hh)&&match(c));if(!l.length){curH=null;continue}
+    const k='H'+hh,o=open.has(k)||q,nAll=Object.keys(UV).filter(n=>UV[n].h===hh&&vis(n)).length;
+    h+=`<div class="row n-hall" data-t="${k}"><span class="tw">${o?'▾':'▸'}</span><span class="nm" data-hall="${hh}">${HL[hh]}</span><span class="cnt">${nAll}</span></div>${o?'<div class="kids">'+l.map(c=>uvRow(c,1)).join('')+'</div>':''}`;curH=null}
+  $('tree').innerHTML=h||'<div class="empty">Keine Treffer.</div>'}
+function anyVisH(n,hh){return vis(n)||sub(n).some(c=>UV[c].h===hh&&anyVisH(c,hh))}
+function render(){view==='bma'?renderBma():view==='hall'?renderHall():view==='net'?renderNet():view==='k'?renderK():renderIsp()}
+function pathOf(n){const p=[];let c=n,g=0;while(UV[c]&&g++<20){p.unshift(c);c=UV[c].parent}const last=UV[p[0]];if(c.startsWith('NSHV'))p.unshift(c+' · '+feldOf(last.abg)+' '+qOf(last.abg));else p.unshift('Einspeisung nicht dokumentiert');return p}
+function schema(n,ch,lk){const u=UV[n],p=u.parent;
+  const src=p==='unbekannt'?'Einspeisung nicht dokumentiert':p.startsWith('NSHV')?p+' · '+feldOf(u.abg)+' '+qOf(u.abg):p;
+  const G=new Map(),add=(k,v,o)=>{if(!G.has(k))G.set(k,{verb:v,t:[]});const g=G.get(k);if(!g.verb&&v)g.verb=v;g.t.push(o)};
+  for(const c of ch)add(UV[c].abg||'?',(UV[c].zul||'').replace(/^Zuleitung\s*/i,''),{k:'uv',n:c,sich:'eindeutig'});
+  for(const l of lk)add(l.abg||'GLT',l.abg?l.verb:'Überwachung der UV (SSM / Temperatur)',{k:ISP[l.ziel]?'isp':'glt',n:l.ziel,sich:l.sich,art:l.art,ein:l.art.startsWith('Einspeisung'),tip:(l.art||'')+(l.dp?' · '+l.dp+' DP':'')+(l.agg?'\n'+l.agg:'')});
+  const ks=[...G.keys()].sort((a,b)=>(a==='GLT')-(b==='GLT')||a.localeCompare(b,'de',{numeric:true}));
+  const box=o=>o.k==='uv'?`<a class="sb sb-uv" data-n="${esc(o.n)}">${esc(o.n)}</a>`:o.k==='isp'?`<a class="sb sb-isp${o.ein?' ein':''}" data-i="${esc(o.n)}" title="${esc(o.tip)}">${esc(o.n)}</a>`:`<span class="sb sb-glt" title="${esc(o.tip)}">${esc(o.n.replace(/^DEV\d+_/,''))}</span>`;
+  let h=`<div class="sch"><div class="s-src"${UV[p]?` data-n="${esc(p)}"`:''}>${esc(src)}</div><div class="s-v"></div><div class="s-uv">${esc(n)}</div><div class="s-v" style="height:6px"></div>`;
+  if(!ks.length)h+='<div class="note">Keine Abgänge zu Verteilungen, ISP oder GLT erfasst.</div>';
+  else h+='<div class="s-bus">'+ks.map(k=>{const g=G.get(k);const sorted=g.t.sort((a,b)=>['eindeutig','wahrscheinlich','möglich'].indexOf(a.sich)-['eindeutig','wahrscheinlich','möglich'].indexOf(b.sich));
+    return `<div class="s-br"><span class="s-ab${k==='GLT'?' glt':''}">${esc(k==='GLT'?'Bus':k)}</span><div class="s-body"><div class="s-vb">${esc(g.verb||'')}</div><div class="s-tg">${sorted.map(o=>`<span class="s-ln s-${esc(o.sich)}${o.k==='uv'?' s-uvln':''}${o.ein?' s-ein':''}"></span>${box(o)}`).join('')}</div></div></div>`}).join('')+'</div>';
+  h+=`<div class="clg" style="margin-top:10px"><span><i style="border:2px solid var(--blue)"></i>Unterverteilung</span><span><i style="border:2px solid var(--acc)"></i>ISP-Schrank</span><span><i style="border:2px solid #868e96"></i>GLT-Gerät</span><span><i style="border-top:3px solid var(--ink);height:0;width:16px"></i>eindeutig</span><span><i style="border-top:3px dashed var(--ink);height:0;width:16px"></i>wahrscheinlich</span><span><i style="border-top:3px dotted var(--ink);height:0;width:16px"></i>möglich</span><span>Box antippen: Details · Maus über ISP/GLT: Datenpunkte</span></div></div>`;
+  return h}
+function dispRow(r){if(r[6]!=='Gruppe')return r;const t=String(r[1]||'');const x=r.slice();
+  let m=/^(\S+?):?\s+(.*?)\s+[–-]\s+(.*)$/.exec(t);if(m){x[1]=m[1];x[2]=x[2]||m[2];x[4]=x[4]||m[3]}
+  else if((m=/^(\S+?)(?::)?\s+(.*)$/.exec(t))){x[1]=m[1];x[2]=x[2]||m[2];x[4]=x[4]||(/FI|30\s?mA|0,03|0,3/i.test(m[2])?'FI-Schutzschalter (Gruppe)':'Vorsicherung (Gruppe)')}
+  x[6]=/^\d*Q|FI/i.test(x[1]+' '+x[2])?'Gruppe (FI)':'Gruppe (Vorsicherung)';return x}
+function linkTable(rows,col){if(!rows.length)return '<div class="note">Keine Verknüpfung erfasst.</div>';
+  return `<div class="scroll"><table class="stack"><thead><tr><th>${col==='uv'?'UV':'ISP / GLT'}</th><th>Abgang</th><th>Verbraucher</th><th>Art</th><th>Sicherheit</th></tr></thead><tbody>`+
+  rows.map(l=>`<tr><td>${col==='uv'?`<a class="lk" data-n="${esc(l.uv)}">${esc(l.uv)}</a>`:(ISP[l.ziel]?`<a class="lk" data-i="${esc(l.ziel)}">${esc(l.ziel)}</a>`:esc(l.ziel))}</td><td>${esc(l.abg)}</td><td>${esc(l.verb)}</td><td>${esc(l.art)}</td><td class="s-${esc(l.sich)}">${esc(l.sich)}</td></tr>`).join('')+'</tbody></table></div>'}
+
+const nk=v=>String(v||'').toUpperCase().replace(/\s+/g,'').replace(/^F0+(?=\d)/,'F');
+function cabinet(n){
+  const u=UV[n];if(!u.rows)return '<div class="cab"><div class="cab-in"><div class="cab-h"><span class="plate">'+esc(n)+'</span></div><div class="note" style="color:#56646b">Kein Plan vorhanden – Bestückung unbekannt.</div></div></div>';
+  const H=u.head,ix=k=>H.findIndex(h=>h.startsWith(k));
+  const iB=1,iA=2,i3=3,iV=4,i5=5,iT=6,iG=7;
+  const subs={};for(const c of sub(n))(subs[nk(UV[c].abg)]=subs[nk(UV[c].abg)]||[]).push(c);
+  const isp={};for(const f of feeds[n]||[])isp[nk(f.abg)]=f.ziel;
+  const rails=[{t:'Einspeisung / Schutz',m:[]}];let cur={t:'Abgänge ohne Gruppe',m:[]};rails.push(cur);let k=0;M=[];
+  for(const [ri,r] of u.rows.entries()){
+    const t=r[iT];if(t==='Typ')continue;
+    if(t==='Zusatzzeile'){const last=cur.m[cur.m.length-1];if(last)last.extra=(last.extra?last.extra+'; ':'')+r.filter(Boolean).join(' ');continue}
+    if(t==='Gruppe'){cur={t:r.filter(Boolean).filter(x=>x!=='Gruppe').join(' '),m:[]};rails.push(cur);
+      const b=r[iB]||'';const fi=/Q|FI|RCD|30\s?mA/i.test(r.join(' '));cur.m.push({r,ri,cls:'grp'+(fi?' fi':''),u:fi?2:1,bmk:b.split(' ')[0],rt:b.split(' ').slice(1).join(' ')||r[iA]});continue}
+    if(t==='Einspeisung/Schutz'){const hs=/hauptschalter|lasttrenn|^Q/i.test((r[iV]||'')+' '+(r[iB]||''))&&!/F/i.test((r[iB]||'').charAt(0));rails[0].m.push({r,ri,cls:'ein'+(hs?' hs':''),u:/überspann/i.test(r[iV])?2:3,bmk:r[iB],rt:r[iA]});continue}
+    const txt=r.join(' '),res=/reserve/i.test(r[iV]+' '+r[i5]);
+    const three=/5\s?X|4\s?X|3~|400\s?V|CEE/i.test(r[i3]+' '+r[iV]);
+    const key=nk(r[iB]);let cls=res?'res':'';
+    if(isp[key]||/ISP\s?\d/.test(r[iV])&&/zuleitung|schrank|msr/i.test(r[iV]))cls+=' isp';
+    if(subs[key])cls+=' sub';
+    if(r[iG])cls+=' glt';
+    cur.m.push({r,ri,cls,u:three?3:1,bmk:r[iB],rt:r[iA],sub:subs[key],isp:isp[key]});
+  }
+  let h='<div class="cab"><div class="cab-in"><div class="cab-h"><span class="plate">'+esc(n)+'</span><span>'+esc(u.zul||'')+'</span></div>';
+  const modH=m=>{m.k=kkey(n,m.ri,m.bmk);const id=M.push(m)-1;return `<div class="mod ${m.cls} st-${stOf(m.k)} ${kCls(n,m.bmk)}" data-k="${esc(m.k)}" style="--u:${m.u}" tabindex="0" data-m="${id}" title="${esc((m.bmk||'')+' '+(m.r[iV]||''))}"><div class="mb">${kBadge(n,m.bmk)}<span class="bmk">${esc(m.bmk||'–')}</span>${m.cls.includes('fi')?'<span class="tb"></span>':''}<span class="tg"></span><span class="rt">${esc(m.rt||'')}</span></div></div>`};
+  const blk=rl=>`<div class="rail" style="--w:${rl.m.reduce((a,m)=>a+m.u,0)}"><div class="rail-l" title="${esc(rl.t)}">${esc(rl.t)}</div><div class="row2">${rl.m.map(modH).join('')}</div></div>`;
+  if(rails[0].m.length)h+='<div class="rails top">'+blk(rails[0])+'</div>';
+  h+='<div class="rails">'+rails.slice(1).filter(r=>r.m.length).map(blk).join('')+'</div>';
+  h+='</div></div><div class="clg"><span><i style="background:#c0262c"></i>Hauptschalter</span><span><i style="background:#f3c623;border-radius:50%"></i>FI mit Prüftaster</span><span><i style="outline:2px solid var(--acc)"></i>speist ISP</span><span><i style="outline:2px solid var(--blue)"></i>speist UV</span><span><i style="background:#1f5faf;border-radius:50%"></i>GLT/ISP-Bezug</span><span><i style="background:#eceeef;border:1px dashed #999"></i>Reserve</span><span><i style="background:#f08c00"></i>abgeklemmt</span><span><i style="background:repeating-linear-gradient(45deg,#c0262c 0 3px,#fff 3px 6px)"></i>Rückbau</span>'+(KA&&KA.uv[n]?'<span><b>Kaiser:</b></span><span><i style="background:#b7e4c0;border:1px solid #2b8a3e"></i>spannungsfrei (SF)</span><span><i style="background:#ffc9c9;border:1px solid #c0262c"></i>unter Spannung (– / GA = Grundausbau)</span><span><i style="background:#ffd8a8;border:1px solid #e8590c"></i>Frage / Bemerkung</span>':'')+'</div>';
+  h+='<div class="stline"><label><input type="checkbox" id="multi"> Mehrfachauswahl</label><span id="stsum"></span></div><div class="cinfo" id="cinfo">Stromkreis anklicken, um Details, Status und Kommentare zu sehen. Mehrere wählen: Mehrfachauswahl aktivieren oder Strg/Shift + Klick.</div>';
+  return h;
+}
+let M=[],SEL=new Set();
+const STL={aktiv:'Aktiv',abgeklemmt:'Abgeklemmt',rueckbau:'Rückbau'};
+const segc=x=>String(x||'x').replace(/[^A-Za-z0-9_\-.:@+]/g,'_').replace(/^\.+$/,'_').slice(0,60);
+const kkey=(n,ri,b)=>segc(n)+'~'+ri+'~'+segc(b);
+const stOf=k=>(ST[k]&&ST[k].status)||'aktiv';
+let ST={},DB=null,USER=null,UID=null,dbState='lädt …';
+function pick(i,add){
+  if(add){SEL.has(i)?SEL.delete(i):SEL.add(i)}else{SEL=new Set([i])}
+  document.querySelectorAll('.mod.on').forEach(x=>x.classList.remove('on'));
+  for(const j of SEL)document.querySelector(`.mod[data-m="${j}"]`)?.classList.add('on');
+  modInfo();
+}
+function modInfo(){const ids=[...SEL].filter(i=>M[i]);const box=$('cinfo');if(!box)return;
+  if(!ids.length){box.innerHTML='Stromkreis anklicken, um Details, Status und Kommentare zu sehen.';return}
+  const u=UV[sel],H=u.head;let h='';
+  if(ids.length===1){const m=M[ids[0]];
+    const dr=dispRow(m.r);h+='<dl style="margin:0">'+H.map((x,j)=>dr[j]&&x!=='Pos.'?`<dt>${esc(x)}</dt><dd>${esc(dr[j])}</dd>`:'').join('')+(m.extra?`<dt>Zusatz</dt><dd>${esc(m.extra)}</dd>`:'')
+     +(m.sub?`<dt>Speist</dt><dd>${m.sub.map(c=>`<a class="lk" data-n="${esc(c)}">${esc(c)}</a>`).join(', ')}</dd>`:'')+(m.isp?`<dt>Speist ISP</dt><dd><a class="lk" data-i="${esc(m.isp)}">${esc(m.isp)}</a></dd>`:'')+kInfo(sel,m.bmk)+'</dl>';
+  }else h+=`<b>${ids.length} Stromkreise ausgewählt:</b> ${ids.map(i=>esc(M[i].bmk||'–')).join(', ')}`;
+  const sts=new Set(ids.map(i=>stOf(M[i].k)));
+  h+=`<div class="stbtns" role="group" aria-label="Status">${Object.entries(STL).map(([k,t])=>`<button class="stb stb-${k}" data-st="${k}" aria-pressed="${sts.size===1&&sts.has(k)}"${DB?'':' disabled'}>${t}</button>`).join('')}</div>`;
+  h+='<div id="cmts"></div>';
+  h+=`<div class="cadd"><textarea id="ctext" rows="2" placeholder="${ids.length>1?'Kommentar zu allen ausgewählten Stromkreisen …':'Kommentar zum Stromkreis …'}"${DB?'':' disabled'}></textarea><button id="cbtn"${DB?'':' disabled'}>Kommentar speichern</button></div>`;
+  if(!DB)h+='<div class="note">Speichern nicht verfügbar: '+esc(dbState)+'</div>';
+  box.innerHTML=h;renderCmts();
+}
+async function renderCmts(){const el=$('cmts');if(!el)return;const ids=[...SEL].filter(i=>M[i]);
+  const list=[];for(const i of ids){const d=ST[M[i].k];for(const [ci,c] of ((d&&d.comments)||[]).entries())list.push({...c,k:M[i].k,ci,bmk:M[i].bmk})}
+  list.sort((a,b)=>a.at-b.at);
+  let names={};if(USER){try{names=await USER.profiles([...new Set(list.map(c=>c.by).filter(Boolean))])}catch(e){}}
+  if(!$('cmts'))return;
+  el.innerHTML=list.length?'<ul class="clist">'+list.map(c=>`<li><span class="cm">${esc(new Date(c.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))} · ${esc((names[c.by]&&names[c.by].name)||'Unbekannt')}${ids.length>1?' · '+esc(c.bmk):''}</span>${c.st?`<span class="tag">→ ${esc(STL[c.st]||c.st)}</span>`:''}<div>${esc(c.text)}</div>${DB?`<button class="cdel" data-k="${esc(c.k)}" data-ci="${c.ci}" aria-label="Kommentar löschen">löschen</button>`:''}</li>`).join('')+'</ul>':'<div class="note">Noch keine Kommentare.</div>';
+}
+let busy=Promise.resolve();
+function writeKreis(m,fn){busy=busy.then(async()=>{const cur=ST[m.k]||{uv:m.uv||sel,bmk:m.bmk||'',ri:m.ri,verb:m.r[4]||'',status:'aktiv',comments:[]};
+  const next=fn(JSON.parse(JSON.stringify(cur)));next.updated=Date.now();next.by=UID;
+  try{await DB.collection('kreise').doc(m.k).set(next);ST[m.k]=next}catch(e){toast('Speichern fehlgeschlagen: '+(e&&e.code||e))}});return busy}
+async function setStatus(st){const ids=[...SEL].filter(i=>M[i]);for(const i of ids){await writeKreis(M[i],d=>{if(d.status!==st){d.comments=d.comments||[];d.comments.push({by:UID,at:Date.now(),text:'Status: '+STL[st],st})}d.status=st;return d})}refreshSt();modInfo()}
+async function addCmt(){const t=$('ctext').value.trim();if(!t)return;const ids=[...SEL].filter(i=>M[i]);$('cbtn').disabled=true;
+  for(const i of ids){await writeKreis(M[i],d=>{d.comments=d.comments||[];d.comments.push({by:UID,at:Date.now(),text:t.slice(0,2000)});return d})}
+  $('ctext').value='';$('cbtn').disabled=false;renderCmts()}
+async function delCmt(k,ci){const m=M.find(x=>x&&x.k===k);if(!m)return;await writeKreis(m,d=>{d.comments.splice(ci,1);return d});renderCmts()}
+function toast(t){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,4000)}
+function cnt(n){const c={abgeklemmt:0,rueckbau:0};for(const d of Object.values(ST))if(d.uv===n&&c[d.status]!=null)c[d.status]++;return c}
+function refreshSt(){
+  document.querySelectorAll('.mod[data-k]').forEach(e=>{e.classList.remove('st-aktiv','st-abgeklemmt','st-rueckbau');e.classList.add('st-'+stOf(e.dataset.k))});
+  document.querySelectorAll('td.stc').forEach(td=>{const s2=stOf(td.dataset.k);td.textContent=STL[s2];td.className='stc s2-'+s2});
+  if(sel&&UV[sel]&&$('stsum')){const c=cnt(sel);$('stsum').textContent=`abgeklemmt: ${c.abgeklemmt} · Rückbau: ${c.rueckbau}`}
+}
+async function csv(){const rows=[['UV','BMK','Verbraucher','Status','Kommentare']];
+  for(const d of Object.values(ST).sort((a,b)=>(a.uv+a.ri).localeCompare(b.uv+b.ri,'de',{numeric:true}))){if((d.status||'aktiv')==='aktiv'&&!(d.comments||[]).length)continue;rows.push([d.uv,d.bmk,d.verb,STL[d.status]||d.status,(d.comments||[]).map(c=>c.text).join(' | ')])}
+  const t=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  try{await navigator.clipboard.writeText(t);toast((rows.length-1)+' Stromkreise als CSV kopiert (Excel: Einfügen).')}catch(e){toast('Kopieren nicht möglich.')}}
+let TAB='schrank';
+function showUV(n){
+  const u=UV[n],p=pathOf(n),ch=sub(n),lk=L.filter(l=>l.uv===n).sort((a,b)=>['eindeutig','wahrscheinlich','möglich'].indexOf(a.sich)-['eindeutig','wahrscheinlich','möglich'].indexOf(b.sich));
+  const hasK=!!KA?.uv?.[n],c=cnt(n);
+  const tabs=[['schrank','Schrank'],['vb','Versorgung'],...(hasK?[['k','Kaiser']]:[]),['anb',`Anbindung (${ch.length+lk.length})`],...(u.rows?[['tab','Abgangsliste']]:[])];
+  if(!tabs.some(t=>t[0]===TAB))TAB='schrank';
+  let h=`<div class="dh"><h2>${esc(n)}</h2><span class="tag${isM(n)?' m':''}">${esc(u.ausbau||'–')}</span>${kTag(n)}${c.abgeklemmt?`<span class="tag sa">abgekl. ${c.abgeklemmt}</span>`:''}${c.rueckbau?`<span class="tag sr">Rückbau ${c.rueckbau}</span>`:''}${!u.plan?'<span class="tag np">ohne Plan</span>':''}</div>
+  <div class="facts"><div><span>Einspeisung</span>${p.slice(0,-1).map((x,i)=>i===0?esc(x):` → <a class="lk" data-n="${esc(x)}">${esc(x)}</a>`).join('')}${(feeds[n]||[]).length?` · speist ${feeds[n].map(f=>`<a class="lk" data-i="${esc(f.ziel)}" style="color:var(--acc)">${esc(f.ziel)}</a>`).join(', ')}`:''}</div><div><span>Zuleitung</span>${esc(u.zul||'–')}</div>${u.n_abg!=null?`<div><span>Abgänge</span>${esc(u.n_abg)} · davon ${esc(u.n_res)} Reserve</div>`:''}<div><span>Unterlage</span>${u.plan?esc((u.quelle||'')+(u.stand&&u.stand!=='–'?' · Stand '+u.stand:'')):'nur Aufnahme 2024'}</div></div>
+  <div class="tabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${k===TAB}">${t}</button>`).join('')}</div>`;
+  const P=(k,c)=>`<div class="tabp" data-tp="${k}"${k===TAB?'':' hidden'}>${c}</div>`;
+  h+=P('schrank',cabinet(n));
+  h+=P('vb',vbBlock(n)||'<div class="empty">Kein Versorgungsbereich hinterlegt.</div>');
+  if(hasK)h+=P('k',kBlock(n));
+  h+=P('anb',schema(n,ch,lk));
+  if(u.rows)h+=P('tab',`<input type="search" id="rq" placeholder="Abgänge filtern …" aria-label="Abgänge filtern" style="margin:4px 0 8px"><div class="scroll"><table id="rt"><thead><tr>${u.head.map(x=>`<th>${esc(x)}</th>`).join('')}<th>Status</th></tr></thead><tbody>${u.rows.map((r,ri)=>{if(ri<(u.hr||0))return '';const k=kkey(n,ri,r[6]==='Gruppe'?(r[1]||'').split(' ')[0]:r[1]);return `<tr class="${/reserve/i.test(r.join(' '))?'res':''}${r[6]==='Gruppe'?' grp':''}">${dispRow(r).map(c=>`<td>${esc(c)}</td>`).join('')}<td class="stc s2-${stOf(k)}" data-k="${esc(k)}">${STL[stOf(k)]}</td></tr>`}).join('')}</tbody></table></div>`);
+  $('detail').innerHTML=h;SEL=new Set();refreshSt();
+  const rq=$('rq');if(rq)rq.addEventListener('input',()=>{const v=rq.value.toLowerCase();for(const tr of $('rt').tBodies[0].rows)tr.hidden=v&&!tr.textContent.toLowerCase().includes(v)});
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(!t)return;TAB=t.dataset.tab;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));document.querySelectorAll('[data-tp]').forEach(p=>p.hidden=p.dataset.tp!==TAB)});
+function showISP(i){
+  const x=ISP[i],lk=L.filter(l=>l.ziel===i),f=lk.filter(l=>l.art.startsWith('Einspeisung'));
+  $('detail').innerHTML=`<h2>${esc(i)} · ${esc(x.schrank)}</h2>
+  <div class="path">${f.length?f.map(l=>{const p=pathOf(l.uv);return p.map((y,k)=>k===0?`<span>${esc(y)}</span>`:`<span>→</span><a data-n="${esc(y)}">${esc(y)}</a>`).join('')+`<span>→ ${esc(l.abg||'')} →</span><b>${esc(i)}</b>`}).join('<br>'):'<span>Einspeisung in den Unterlagen nicht dokumentiert (vermutl. NSHV)</span>'}</div>
+  <dl><dt>Anlagen</dt><dd>${esc(x.anl)} Anlagen · ${esc(x.agg)} Aggregate · ${esc(x.dp)} Datenpunkte</dd><dt>BACnet-Station</dt><dd>${esc(x.stat)}</dd><dt>Bereich</dt><dd>${esc(x.vb)}</dd><dt>Schaltplan</dt><dd>${esc(x.plan)}</dd></dl>
+  <h3>Schema</h3>${ispSchema(i)}
+  <h3>Verknüpfte Unterverteilungen (${lk.length})</h3>${linkTable(lk,'uv')}
+  <h3>Aufgeschaltete Anlagen (${x.anlagen.length})</h3><ul style="margin:0;padding-left:18px;font-size:13px">${x.anlagen.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`;
+}
+function select(n,isp){sel=n;isp?showISP(n):showUV(n);if(!isp){open.add('H'+UV[n].h);let c=UV[n]?.parent,g=0;open.add(n);while(c&&g++<20){open.add(c);if(c.startsWith('NSHV')){open.add(c.split('|')[0])}const u=UV[c];if(!u){break}if(u.parent.startsWith('NSHV'))open.add(u.parent+'|'+feldOf(u.abg));c=u.parent}const u=UV[n];if(u.parent.startsWith('NSHV'))open.add(u.parent+'|'+feldOf(u.abg));if(u.parent==='unbekannt')open.add('unbekannt')}render();
+  if(innerWidth<900)$('detail').scrollIntoView({behavior:'smooth',block:'start'})}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-t]');if(t&&t.classList.contains('tw')||t&&!t.dataset.n&&!t.closest('[data-n]')){const k=t.dataset.t;open.has(k)?open.delete(k):open.add(k);render();return}
+  const md=e.target.closest('.mod');if(md){pick(+md.dataset.m,e.ctrlKey||e.metaKey||e.shiftKey||$('multi')?.checked);return}
+  const sb=e.target.closest('.stb');if(sb){setStatus(sb.dataset.st);return}
+  if(e.target.id==='cbtn'){addCmt();return}
+  const cd=e.target.closest('.cdel');if(cd){delCmt(cd.dataset.k,+cd.dataset.ci);return}
+  if(e.target.id==='csvb'){csv();return}
+  const a=e.target.closest('[data-n],[data-i]');if(!a)return;
+  if(a.dataset.i){select(a.dataset.i,true)}else if(UV[a.dataset.n])select(a.dataset.n,false)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.classList?.contains('row')||e.target.classList?.contains('mod')))e.target.click()});
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+const setP=(ids,on)=>ids.forEach(id=>$(id).setAttribute('aria-pressed',id===on));
+const VB=['v-hall','v-isp','v-bma'];
+
+$('v-hall').onclick=()=>{const w=view;view='hall';setP(VB,'v-hall');render();if(w==='bma')showOv()};
+$('v-bma').onclick=()=>{view='bma';setP(VB,'v-bma');showBmaOv()};
+$('v-isp').onclick=()=>{const w=view;view='isp';setP(VB,'v-isp');render();if(w==='bma')showOv()};
+$('fpan').addEventListener('change',()=>{fGet();render()});
+$('mbtn').onclick=e=>{e.stopPropagation();const o=$('mpan').hidden;$('mpan').hidden=!o;$('mbtn').setAttribute('aria-expanded',o)};
+$('mpan').addEventListener('click',()=>{$('mpan').hidden=true;$('mbtn').setAttribute('aria-expanded',false)});
+document.addEventListener('click',e=>{if(!$('mpan').hidden&&!e.target.closest('.fdd'))$('mpan').hidden=true});
+const fTog=o=>{$('fpan').hidden=!o;$('fbtn').setAttribute('aria-expanded',o)};
+$('fbtn').onclick=e=>{e.stopPropagation();fTog($('fpan').hidden)};$('fclose').onclick=()=>fTog(false);
+$('fall').onclick=()=>{document.querySelectorAll('[data-f]').forEach(x=>x.checked=true);fGet();render()};
+$('fnone').onclick=()=>{document.querySelectorAll('[data-f]').forEach(x=>x.checked=false);fGet();render()};
+document.addEventListener('click',e=>{if(!$('fpan').hidden&&!e.target.closest('.fdd'))fTog(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fpan').hidden){fTog(false);$('fbtn').focus()}});
+fGet();
+$('exp').onclick=()=>{Object.keys(UV).forEach(n=>open.add(n));Object.keys(kids).forEach(k=>open.add(k));['NSHV 1','NSHV 2','NSHV 3','unbekannt','H1','H2','H3','H4','H5','H0'].forEach(k=>open.add(k));render()};
+$('col').onclick=()=>{open=new Set();render()};
+
+{const sp=$('split'),mn=document.querySelector('main');
+ const set=pct=>{pct=Math.max(18,Math.min(80,pct));mn.style.setProperty('--lw',pct+'%');try{localStorage.setItem('lw',pct)}catch(e){}};
+ try{const v=+localStorage.getItem('lw');if(v)set(v)}catch(e){}
+ const cur=()=>parseFloat(getComputedStyle(mn).getPropertyValue('--lw'))||45;
+ sp.addEventListener('pointerdown',e=>{sp.setPointerCapture(e.pointerId);sp.classList.add('drag');const r=mn.getBoundingClientRect();
+   const mv=ev=>set((ev.clientX-r.left)/r.width*100);const up=()=>{sp.classList.remove('drag');sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up)};
+   sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up)});
+ sp.addEventListener('dblclick',()=>set(45));
+ sp.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){set(cur()-3);e.preventDefault()}if(e.key==='ArrowRight'){set(cur()+3);e.preventDefault()}});}
+(async()=>{const tm=setTimeout(()=>{dbState='Status-Daten nicht erreichbar';$('dbst').textContent=dbState},10000);
+  try{USER=await claude.use('user');UID=USER?await USER.id():null;DB=await claude.use('db')}catch(e){DB=null}
+  if(!DB){clearTimeout(tm);dbState='Datenbank nicht verfügbar (angemeldet?)';$('dbst').textContent=dbState;return}
+  bmaSub();zSub();DB.collection('kreise').onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();ST=o;if(!snap.metadata.fromCache){clearTimeout(tm);$('dbst').textContent='Status gespeichert ✓'}
+    if(UV){refreshSt();if(view!=='isp'&&view!=='bma')render();const f=document.activeElement&&document.activeElement.id==='ctext';if(!f)renderCmts()}},
+    e=>{clearTimeout(tm);$('dbst').textContent='Status-Daten: Fehler '+(e&&e.code||'');});
+})();
+
+let LOC=null,PV=null;
+const kSt={Raum:'Raum',Raumtyp:'Raumtyp',Achse:'Achse',Ebene:'Ebene',Bereich:'Bereich'};
+function vbBlock(n){
+  const u=UV[n];if(!u.vb)return '';const e=LOC?.loc?.[n],v=e?.vb;
+  const hasPlan=e&&(e.m||e.br.some(b=>b.p));
+  let h=`<details class="vbx" open><summary>Versorgungsbereich<span class="sp"></span>${hasPlan?`<button class="pbtn" data-pv="${esc(n)}" data-b="all">Alle im Plan zeigen</button>`:''}</summary>`;
+  if(!v){h+=`<ul style="font-size:13px">${u.vb.split(/\.\s+|;\s*/).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`+(LOC?'':'<div class="note">Plandaten werden geladen …</div>')+'</details>';return h}
+  if(v.standort)h+=`<details class="vbs" open><summary>Standort</summary><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin:2px 0 6px"><span style="flex:1">${esc(v.standort)}</span>${e.m?`<button class="pbtn" data-pv="${esc(n)}" data-b="m">Im Plan zeigen</button>`:'<span class="pl no">Verteiler nicht im Plan markiert</span>'}</div></details>`;
+  if(v.versorgt?.length)h+=`<details class="vbs" open><summary>Versorgte Verbrauchergruppen (${v.versorgt.reduce((a,x)=>a+(+x[1]||0),0)} Abgänge)</summary><div class="vbg">${v.versorgt.map(([g,c])=>`<span>${esc(g)}</span><span>${esc(c)}</span>`).join('')}</div></details>`;
+  if(e.br.length){const nOk=e.br.filter(b=>b.p).length;
+    h+=`<details class="vbs" open><summary>Bereiche lt. Bezeichnung (${e.br.length}, davon ${nOk} im Plan)</summary><ul class="vbl">${e.br.map((b,i)=>{
+      const cs=circOf(n,b.t);
+      return `<li><details class="vbi" data-pv="${esc(n)}" data-b="${i}"><summary><span class="t">${esc(b.t)}</span>${b.p?`<span class="pl">${esc(kSt[b.k]||b.k)} · Blatt ${esc(b.p.split('-')[1])}</span>`:'<span class="pl no">nicht im Plan</span>'}${cs.length?`<span class="tag">${cs.length} SK</span>`:''}</summary><div class="in">`+
+        (b.p?(b.rooms?`Räume: ${b.rooms.map(esc).join(', ')}`:esc(LOC.pages[b.p]?.title||''))+(b.k==='Raumtyp'?'<br>Raumnummer im Architekturplan nicht eindeutig, alle Räume dieses Typs markiert.':''):'Im Architekturgrundriss nicht verortbar (z. B. Tor-, Reihen-, Bahnhof-, APL-Bezeichnung der Intralogistik).')+
+        (cs.length?`<div class="scroll"><table><thead><tr><th>BMK</th><th>Verbraucher</th><th>Absicherung</th></tr></thead><tbody>${cs.map(r=>`<tr><td>${esc(r[1])}</td><td>${esc(r[4])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>`:'')+`</div></details></li>`}).join('')}</ul></details>`}
+  if(v.nach?.length)h+=`<details class="vbs" open><summary>Nachgeschaltete Verteiler</summary><div class="chips" style="margin:4px 0 6px">${v.nach.map(x=>UV[x]?`<button data-n="${esc(x)}">${esc(x)}</button>`:`<span class="tag">${esc(x)}</span>`).join('')}</div></details>`;
+  if(v.zusatz?.length)h+=`<details class="vbs" open><summary>Zusätzlich lt. Aufnahme 2024</summary><div class="vbg">${v.zusatz.map(([k,x])=>`<span>${esc(k)}</span><span>${esc(x)}</span>`).join('')}</div></details>`;
+  if(v.bem)h+=`<details class="vbs" open><summary>Bemerkung Aufnahme</summary><div style="font-size:13px;margin:2px 0 6px">${esc(v.bem)}</div></details>`;
+  if(v.sonst)h+=`<details class="vbs" open><summary>Sonstiges</summary><div style="font-size:13px;margin:2px 0 6px">${esc(v.sonst)}</div></details>`;
+  return h+'</details>'}
+function circOf(n,t){const u=UV[n];if(!u.rows)return[];const q=t.toLowerCase().replace(/\s+/g,' ');return u.rows.slice(1).filter(r=>(r[4]||'').toLowerCase().replace(/\s+/g,' ').includes(q))}
+function openPlan(n,b){
+  const e=LOC?.loc?.[n];if(!e)return;const pg={};const add=(p,o)=>{(pg[p]=pg[p]||[]).push(o)};
+  if(e.m)add(e.m.p,{t:'m',bb:e.m.bb,l:e.m.t});
+  const list=b==='all'?e.br.map((x,i)=>i):b==='m'?[]:[+b];
+  const seen=new Set();
+  for(const i of list){const r=e.br[i];if(!r?.p)continue;for(const s of r.s){const key=r.p+s.join();if(seen.has(key))continue;seen.add(key);add(r.p,{t:r.k==='Ebene'||r.k==='Bereich'?'e':'r',bb:s,l:r.t})}}
+  const ids=Object.keys(pg).sort();if(!ids.length)return;
+  let cur=b==='m'||b==='all'?(e.m?.p||ids[0]):(e.br[+b].p);if(!pg[cur])cur=ids[0];
+  $('pv').classList.remove('bma');PV={n,pg,cur,focus:b==='m'?'m':b==='all'?'all':e.br[+b].t,ret:document.activeElement};
+  $('pv-sub').textContent=n+' · '+(b==='m'?'Standort':b==='all'?'alle Bereiche':e.br[+b].t);
+  $('pv-tabs').innerHTML=ids.length>1?ids.map(p=>`<button data-pp="${p}" aria-pressed="${p===cur}">Blatt ${esc(p)}</button>`).join(''):'';
+  $('pv').hidden=false;$('pvbg').hidden=false;showPage(cur);$('pv-x').focus()}
+let PZ={s:1,x:0,y:0};
+function showPage(p){PV.cur=p;const P=LOC.pages[p];$('pv-t').textContent=P.title;
+  document.querySelectorAll('#pv-tabs button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pp===p));
+  const c=$('pv-c');c.style.width=P.W+'px';c.style.height=P.H+'px';$('pv-i').src=P.img;
+  const sv=$('pv-s');sv.setAttribute('viewBox',`0 0 ${P.W} ${P.H}`);const f=Math.max(P.W,P.H)/3146;
+  sv.innerHTML=PV.pg[p].map(o=>{const [x0,y0,x1,y1]=o.bb;
+    if(o.t==='m'){const cx=(x0+x1)/2,cy=(y0+y1)/2,r=Math.max(x1-x0,y1-y0)*.9+14*f;return `<g class="pv-mk"><circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,46,126,.25)" stroke="#ff2e7e" stroke-width="3" vector-effect="non-scaling-stroke"/></g><text x="${cx}" y="${cy-r-6*f}" text-anchor="middle" font-size="${16*f}" font-weight="700" fill="#ff2e7e" stroke="#fff" stroke-width="${4*f}" paint-order="stroke" font-family="Inter,sans-serif">${esc(o.l)}</text>`}
+    const e=o.t==='e';return `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="${4*f}" fill="rgba(31,95,175,${e?.1:.32})" stroke="#1f5faf" stroke-width="${e?2:2.5}" ${e?'stroke-dasharray="8 6"':''} vector-effect="non-scaling-stroke"><title>${esc(o.l)}</title></rect>${e?'':`<text x="${(x0+x1)/2}" y="${y1+11*f}" text-anchor="middle" font-size="${10*f}" font-weight="600" fill="#1f5faf" stroke="#fff" stroke-width="${3*f}" paint-order="stroke" font-family="Inter,sans-serif">${esc(o.l)}</text>`}`}).join('');
+  if(P.rot)bpApplyRot();requestAnimationFrame(fitPV)}
+function applyPZ(){$('pv-c').style.transform=`translate(${PZ.x}px,${PZ.y}px) scale(${PZ.s})`}
+function fitPV(){const P=LOC.pages[PV.cur],v=$('pv-v').getBoundingClientRect(),os=PV.pg[PV.cur];
+  if(!os.length){PZ.s=Math.min(v.width/P.W,v.height/P.H)*.98;PZ.x=(v.width-P.W*PZ.s)/2;PZ.y=(v.height-P.H*PZ.s)/2;applyPZ();return}
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const o of os){x0=Math.min(x0,o.bb[0]);y0=Math.min(y0,o.bb[1]);x1=Math.max(x1,o.bb[2]);y1=Math.max(y1,o.bb[3])}
+  const mn=Math.max(P.W,P.H)*.18,cx=(x0+x1)/2,cy=(y0+y1)/2,w=Math.max(x1-x0,mn)*1.25,hh=Math.max(y1-y0,mn)*1.25;
+  PZ.s=Math.min(v.width/w,v.height/hh);PZ.x=v.width/2-cx*PZ.s;PZ.y=v.height/2-cy*PZ.s;applyPZ()}
+function zoomPV(k,px,py){const v=$('pv-v').getBoundingClientRect();if(px==null){px=v.width/2;py=v.height/2}const P=LOC.pages[PV.cur];
+  const mi=Math.min(v.width/P.W,v.height/P.H)*.8,ns=Math.max(mi,Math.min(8,PZ.s*k));PZ.x=px-(px-PZ.x)*ns/PZ.s;PZ.y=py-(py-PZ.y)*ns/PZ.s;PZ.s=ns;applyPZ()}
+function closePV(){$('pv').hidden=true;$('pvbg').hidden=true;const r=PV?.ret;PV=null;if(r&&r.isConnected)r.focus()}
+{const v=$('pv-v');let d=null;
+ v.addEventListener('wheel',e=>{e.preventDefault();const r=v.getBoundingClientRect();zoomPV(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+ const pts=new Map();
+ v.addEventListener('pointerdown',e=>{v.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);d={x:e.clientX,y:e.clientY,px:PZ.x,py:PZ.y,dist:null};v.classList.add('drag')});
+ v.addEventListener('pointermove',e=>{if(!d)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+   if(pts.size===2){const [a,b]=[...pts.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=v.getBoundingClientRect();if(d.dist)zoomPV(dd/d.dist,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);d.dist=dd;return}
+   PZ.x=d.px+e.clientX-d.x;PZ.y=d.py+e.clientY-d.y;applyPZ()});
+ const up=e=>{pts.delete(e.pointerId);if(!pts.size){d=null;v.classList.remove('drag')}else if(d)d.dist=null};
+ v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+ $('pv-p').onclick=()=>zoomPV(1.4);$('pv-m').onclick=()=>zoomPV(1/1.4);$('pv-f').onclick=fitPV;$('pv-x').onclick=closePV;$('pvbg').onclick=closePV;
+ $('pv-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(b)showPage(b.dataset.pp)});
+ document.addEventListener('keydown',e=>{if(PV&&e.key==='Escape'){e.preventDefault();closePV()}
+   if(PV&&e.key==='Tab'){const f=[...$('pv').querySelectorAll('button')];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){f[f.length-1].focus();e.preventDefault()}else if(!e.shiftKey&&i===f.length-1){f[0].focus();e.preventDefault()}}});
+ addEventListener('resize',()=>{if(PV)fitPV()});}
+document.addEventListener('click',e=>{
+  const pb=e.target.closest('button[data-pv]');if(pb){e.preventDefault();e.stopPropagation();openPlan(pb.dataset.pv,pb.dataset.b);return}
+  const sm=e.target.closest('.vbi>summary');if(sm){const dt=sm.parentElement;if(!dt.open&&LOC?.loc?.[dt.dataset.pv]?.br[+dt.dataset.b]?.p)setTimeout(()=>openPlan(dt.dataset.pv,dt.dataset.b),0)}},true);
+
+let KA=null;
+const KN=b=>String(b||'').split(' ')[0].replace(/\s/g,'').toUpperCase();
+function kRows(n,b){const u=KA?.uv?.[n];if(!u)return[];const x=KN(b);if(!x)return[];const alt=(/^(\d+)F0$/.exec(x)||[])[1];
+  return u.rows.filter(r=>r.bl.some(y=>{y=KN(y);return y===x||(alt&&y==='F'+alt)}))}
+function kState(rs){if(!rs.length)return null;const r=rs[rs.length-1];const st=rs.some(r=>r.sf)?'sf':rs.some(r=>r.ga)?'ga':'of';return {st,fr:rs.map(r=>r.fr).filter(Boolean).join(' · '),bem:rs.map(r=>r.bem).filter(Boolean).join(' · ')}}
+const KSL={sf:'spannungsfrei',ga:'Grundausbau (bleibt in Betrieb)',of:'noch in Betrieb / nicht bearbeitet'};
+function kCls(n,b){const k=kState(kRows(n,b));if(!k)return'';return k.fr||k.bem?'k-q':k.st==='sf'?'k-sf':'k-on'}
+function kBadge(n,b){const k=kState(kRows(n,b));if(!k)return'';return `<span class="kb kb-${k.st}">${k.st==='sf'?'SF':k.st==='ga'?'GA':'–'}</span>`+(k.fr||k.bem?'<span class="kq">!</span>':'')}
+function kInfo(n,b){const k=kState(kRows(n,b));if(!k)return KA?.uv?.[n]?'<dt>Kaiser</dt><dd class="kst-of">nicht in Kaiser-Liste</dd>':'';
+  return `<dt>Kaiser ${esc(KA.stand)}</dt><dd class="kst-${k.st}">${KSL[k.st]}</dd>`+(k.fr?`<dt>Frage Kaiser</dt><dd>${esc(k.fr)}</dd>`:'')+(k.bem?`<dt>Bemerkung Kaiser</dt><dd>${esc(k.bem)}</dd>`:'')}
+function kSum(n){const u=KA?.uv?.[n];if(!u)return null;let sf=0,ga=0,of=0,q=0;for(const r of u.rows){const c=r.bl.length;if(r.sf)sf+=c;else if(r.ga)ga+=c;else of+=c;if(r.fr||r.bem)q++}return {sf,ga,of,q,tot:sf+ga+of}}
+function kTag(n){const s=kSum(n);if(!s)return'';if(!s.tot||!s.sf&&!s.ga)return '<span class="tag k0" title="Kaiser: noch nicht bearbeitet">Kaiser –</span>';
+  return `<span class="tag k" title="Kaiser: ${s.sf} spannungsfrei, ${s.ga} Grundausbau, ${s.of} noch in Betrieb">K ${Math.round(100*(s.sf+s.ga)/s.tot)} %</span>`}
+function kBlock(n){const u=KA?.uv?.[n];if(!u)return'';const s=kSum(n);
+  let h=`<details class="vbx" open><summary>Bearbeitungsstatus Kaiser <span class="tag">Stand ${esc(KA.stand)}</span><span class="sp"></span></summary>`;
+  if(!s.tot){h+=`<div class="note" style="margin:0 0 10px">Kaiser-Blatt „${esc(u.sheet)}“ ${['1 UV 09','1 UV 10','1 UV 11'].includes(n)?'vorhanden, aber noch kein Stromkreis abgehakt':'ist leer'}: noch nicht bearbeitet.</div></details>`;return h}
+  h+=`<div class="kgrid"><div><b>${s.sf}</b>spannungsfrei</div><div><b>${s.ga}</b>Grundausbau (bleibt)</div><div><b>${s.of}</b>noch in Betrieb</div><div><b>${s.q}</b>Fragen / Bemerkungen</div></div>`;
+  const qs=u.rows.filter(r=>r.fr||r.bem);
+  if(qs.length)h+=`<details class="vbs" open><summary>Fragen und Bemerkungen (${qs.length})</summary><ul class="kq-l">${qs.map(r=>`<li><b>${esc(r.b)}</b> ${esc(r.verb)}${r.fr?`<span class="o">Frage: ${esc(r.fr)}</span>`:''}${r.bem?`<span class="o">Bemerkung: ${esc(r.bem)}</span>`:''}</li>`).join('')}</ul></details>`;
+  h+=`<details class="vbs"><summary>Kaiser-Liste je Abgang (${u.rows.length} Zeilen)</summary><div class="scroll"><table><thead><tr><th>Abgang</th><th>Verbraucher</th><th>Kaiser</th></tr></thead><tbody>${u.rows.map(r=>{const st=r.sf?'sf':r.ga?'ga':'of';return `<tr><td>${esc(r.b)}</td><td>${esc(r.verb)}</td><td class="kst-${st}">${st==='sf'?'spannungsfrei':st==='ga'?'Grundausbau':'in Betrieb'}</td></tr>`}).join('')}</tbody></table></div></details>`;
+  h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 12px"><button id="kapply" data-n="${esc(n)}">Kaiser-Stand übernehmen</button><span class="note" style="margin:0">setzt alle von Kaiser als spannungsfrei gemeldeten Stromkreise, die hier noch „Aktiv“ sind, auf „Abgeklemmt“ (mit Kommentar)</span></div></details>`;
+  return h}
+function kTodo(){const L=[];if(!KA)return L;for(const n of Object.keys(KA.uv)){const u=UV[n];if(!u?.rows)continue;
+    u.rows.forEach((r,ri)=>{if(ri<(u.hr||0))return;const b=r[6]==='Gruppe'?(r[1]||'').split(' ')[0]:r[1];const k=kkey(n,ri,b);
+      if(kState(kRows(n,b))?.st==='sf'&&stOf(k)==='aktiv')L.push({k,bmk:b,ri,r,uv:n})})}return L}
+let kArm=0;
+async function kApplyAll(){const b=$('kall');if(!DB){toast('Datenbank nicht verfügbar (angemeldet?).');return}const L=kTodo();
+  if(!L.length){toast('Nichts zu übernehmen: alle Kaiser-Stände sind bereits eingetragen.');return}
+  if(Date.now()-kArm>6000){kArm=Date.now();b.textContent=`${L.length} Kreise übernehmen? Klicken zum Bestätigen`;b.classList.add('warn');setTimeout(()=>{if(Date.now()-kArm>=6000){b.textContent='Kaiser übernehmen';b.classList.remove('warn')}},6100);return}
+  kArm=0;b.disabled=true;b.textContent='übernehme …';const uvs=new Set();
+  for(const m of L){await writeKreis(m,d=>{d.comments=d.comments||[];d.comments.push({by:UID,at:Date.now(),text:'Status: Abgeklemmt (lt. Kaiser '+KA.stand+' spannungsfrei)',st:'abgeklemmt'});d.status='abgeklemmt';return d});uvs.add(m.uv)}
+  b.disabled=false;b.textContent='Kaiser übernehmen';b.classList.remove('warn');refreshSt();render();if(sel&&UV[sel])showUV(sel);
+  toast(`${L.length} Stromkreise in ${uvs.size} UVs auf „Abgeklemmt“ gesetzt.`)}
+async function kApply(){if(!DB){toast('Datenbank nicht verfügbar.');return}let c=0;
+  for(const m of M){if(!m)continue;const k=kState(kRows(sel,m.bmk));if(k?.st!=='sf'||stOf(m.k)!=='aktiv')continue;
+    await writeKreis(m,d=>{d.comments=d.comments||[];d.comments.push({by:UID,at:Date.now(),text:'Status: Abgeklemmt (lt. Kaiser '+KA.stand+' spannungsfrei)',st:'abgeklemmt'});d.status='abgeklemmt';return d});c++}
+  refreshSt();toast(c+' Stromkreise auf „Abgeklemmt“ gesetzt.')}
+function renderK(){if(!KA){$('tree').innerHTML='<div class="empty">Kaiser-Daten werden geladen …</div>';return}
+  const oI=KA.fragen.ibu.filter(x=>!x.ok).length,oK=KA.fragen.kaiser.filter(x=>!x.ok).length;
+  let h=`<div class="row${sel==='k:ibu'?' sel':''}" tabindex="0" data-kx="ibu"><span class="tw">?</span><b>Fragen an IBU</b><span class="tag sa">${oI} offen</span></div>`
+   +`<div class="row${sel==='k:kaiser'?' sel':''}" tabindex="0" data-kx="kaiser"><span class="tw">!</span><b>Offene Fragen Kaiser</b><span class="tag sa">${oK} offen</span><span class="tag">${KA.fragen.kaiser.length-oK} erledigt</span></div>`
+   +`<div class="row${sel==='k:sv'?' sel':''}" tabindex="0" data-kx="sv"><span class="tw">⚡</span><b>Sicherheitsbeleuchtung 1SV01 / 1SV02</b></div>`
+   +`<div class="row n-nshv" style="margin-top:8px;cursor:default"><span class="tw">▾</span>Unterverteilungen Halle 1 (Kaiser)</div><div class="kids">`;
+  h+=Object.keys(KA.uv).filter(n=>UV[n]).sort((a,b)=>a.localeCompare(b,'de',{numeric:true})).filter(n=>!q||n.toLowerCase().includes(q)).map(n=>`<div class="row${sel===n?' sel':''}" tabindex="0" data-n="${esc(n)}"><span class="tw">·</span>${esc(n)}${kTag(n)}${KA.uv[n].sheet.includes('(')?`<span class="tag">${esc(KA.uv[n].sheet)}</span>`:''}</div>`).join('')+'</div>';
+  h+=`<div class="note">${esc(KA.nur13)}</div><div class="note">Quelle: ${esc(KA.quelle)}, Stand ${esc(KA.stand)}. Nur Halle 1.</div>`;
+  $('tree').innerHTML=h}
+function showK(x){sel='k:'+x;render();let h='';
+  if(x==='sv'){h=`<h2>Sicherheitsbeleuchtung Halle 1</h2><div class="note" style="margin:6px 0 10px">lt. Kaiser, Stand ${esc(KA.stand)}</div>`;
+    for(const sv of ['1SV01','1SV02']){const l=KA.sv.filter(r=>r.sv===sv);h+=`<h3>${sv} (${l.filter(r=>r.sf).length} von ${l.length} spannungsfrei)</h3><div class="scroll"><table><thead><tr><th>SK</th><th>Ort</th><th>Status</th><th>Erdkabel</th><th>Bemerkung</th></tr></thead><tbody>${l.map(r=>`<tr><td>${r.sk}</td><td>${esc(r.ort)}</td><td class="${r.sf?'kst-sf':'kst-of'}">${r.sf?'spannungsfrei':'in Betrieb'}</td><td>${r.erd?'ja':''}</td><td>${esc(r.bem)}</td></tr>`).join('')}</tbody></table></div>`}}
+  else{const L=KA.fragen[x],t=x==='ibu'?'Fragen an IBU':'Offene Fragen Kaiser';
+    const li=r=>`<li class="${r.ok?'ok':''}"><b>${esc(r.ort||'allgemein')}</b>${r.ok?' <span class="tag k">erledigt</span>':''}<span>${' '+esc(r.text)}</span>${r.antw?`<span class="o">${x==='ibu'?'Antwort IBU':'Lösung'}: ${esc(r.antw)}</span>`:''}${r.ref&&r.ref!=='Bild'?`<span class="o">Bezug: ${UV[r.ref.replace(/^1UV(\d+)$/,'1 UV $1')]?`<a class="lk" data-n="${esc(r.ref.replace(/^1UV(\d+)$/,'1 UV $1'))}">${esc(r.ref)}</a>`:esc(r.ref)}</span>`:r.ref?'<span class="o">Bild in Kaiser-Tabelle</span>':''}</li>`;
+    h=`<h2>${t}</h2><div class="note" style="margin:6px 0 10px">Kaiser-Tabelle, Stand ${esc(KA.stand)}</div><h3>Offen (${L.filter(r=>!r.ok).length})</h3><ul class="kq-l">${L.filter(r=>!r.ok).map(li).join('')}</ul>`+(L.some(r=>r.ok)?`<h3>Erledigt (${L.filter(r=>r.ok).length})</h3><ul class="kq-l">${L.filter(r=>r.ok).map(li).join('')}</ul>`:'')}
+  $('detail').innerHTML=h}
+document.addEventListener('click',e=>{const k=e.target.closest('[data-kx]');if(k){showK(k.dataset.kx);return}if(e.target.id==='kapply'){e.stopPropagation();kApply()}if(e.target.id==='kall'){e.stopPropagation();kApplyAll()}},true);
+
+function hStat(hh){const ns=Object.keys(UV).filter(n=>UV[n].h===hh);const o={ns,n:ns.length,m:0,np:0,abg:0,res:0,ab:0,rb:0,k:{sf:0,ga:0,of:0,uv:0,ok:0,tw:0,no:0,q:0},isp:Object.values(ISP).filter(i=>i.hs.has(hh)).map(i=>i.name)};
+  for(const n of ns){const u=UV[n];if(isM(n))o.m++;if(!u.plan)o.np++;o.abg+=+u.n_abg||0;o.res+=+u.n_res||0;const c=cnt(n);o.ab+=c.abgeklemmt;o.rb+=c.rueckbau;
+    const s=kSum(n);if(s){o.k.uv++;o.k.sf+=s.sf;o.k.ga+=s.ga;o.k.of+=s.of;o.k.q+=KA.uv[n].rows.filter(r=>r.fr).length;if(!s.tot||(!s.sf&&!s.ga))o.k.no++;else if(!s.of)o.k.ok++;else o.k.tw++}}
+  o.k.tot=o.k.sf+o.k.ga+o.k.of;o.k.p=o.k.tot?Math.round(100*(o.k.sf+o.k.ga)/o.k.tot):null;o.bel=o.abg-o.res;o.pa=o.bel?Math.round(100*(o.ab+o.rb)/o.bel):0;return o}
+const bar=(p,t)=>p==null?'<span class="pv">–</span>':`<span class="pb" title="${esc(t||'')}"><i style="width:${p}%"></i></span><span class="pv">${p} %</span>`;
+function showOv(){sel=null;render();const H=['1','2','3','4','5','0'].map(h=>[h,hStat(h)]).filter(([h,o])=>o.n);
+  const T=H.reduce((a,[h,o])=>{for(const k of ['n','m','np','abg','res','ab','rb','bel'])a[k]+=o[k];a.isp+=o.isp.length;a.ksf+=o.k.sf+o.k.ga;a.kt+=o.k.tot;return a},{n:0,m:0,np:0,abg:0,res:0,ab:0,rb:0,bel:0,isp:0,ksf:0,kt:0});
+  $('detail').innerHTML=`<div class="dh"><h2>Hallenübersicht</h2><span class="tag">Stand ${esc(new Date().toLocaleDateString('de-DE'))}</span></div>
+  <div class="kgrid"><div><b>${T.n}</b>Verteilungen (${T.m} Mieter)</div><div><b>${T.bel}</b>belegte Abgänge</div><div><b>${T.ab+T.rb}</b>in App abgeklemmt / Rückbau</div><div><b>${T.kt?Math.round(100*T.ksf/T.kt)+' %':'–'}</b>Kaiser spannungsfrei/GA (${T.kt} SK)</div></div>
+  <div class="scroll"><table class="ov"><thead><tr><th>Halle</th><th>UVs</th><th>davon Mieter</th><th>ohne Plan</th><th>Abgänge belegt</th><th>App: abgekl. / Rückbau</th><th>Fortschritt App</th><th>Kaiser</th><th>ISP</th></tr></thead><tbody>
+  ${H.map(([h,o])=>`<tr data-hall="${h}" tabindex="0"><td><b>${HL[h]}</b></td><td>${o.n}</td><td>${o.m}</td><td>${o.np}</td><td>${o.bel}</td><td>${o.ab} / ${o.rb}</td><td class="bc">${bar(o.pa,'abgeklemmt + Rückbau / belegte Abgänge')}</td><td class="bc">${o.k.uv?bar(o.k.p,`${o.k.sf} spannungsfrei, ${o.k.ga} Grundausbau, ${o.k.of} in Betrieb`):'<span class="pv">–</span>'}</td><td>${o.isp.length}</td></tr>`).join('')}
+  </tbody></table></div><div class="note">Zeile anklicken: Detail der Halle. Kaiser-Daten liegen nur für Halle 1 vor (Stand ${esc(KA?.stand||'–')}).</div>`}
+function showHall(hh){sel='H:'+hh;open.add('H'+hh);render();const o=hStat(hh);
+  const rows=o.ns.sort((a,b)=>a.localeCompare(b,'de',{numeric:true})).map(n=>{const u=UV[n],c=cnt(n),s=kSum(n),qn=s?KA.uv[n].rows.filter(r=>r.fr).length:0,bel=(+u.n_abg||0)-(+u.n_res||0);
+    return `<tr data-n="${esc(n)}" tabindex="0"><td><b>${esc(n)}</b>${isM(n)?' <span class="mi">M</span>':''}${u.plan?'':' <i class="mut">ohne Plan</i>'}</td><td>${u.parent==='unbekannt'?'?':esc(u.parent.startsWith('NSHV')?u.parent.replace('NSHV ','NS')+' '+(u.abg||''):u.parent)}</td><td>${u.n_abg!=null?bel:'–'}</td><td>${c.abgeklemmt} / ${c.rueckbau}</td><td class="bc">${s?bar(s.tot?Math.round(100*(s.sf+s.ga)/s.tot):0):'<span class="pv">–</span>'}</td><td>${qn||''}</td><td>${(feeds[n]||[]).map(f=>esc(f.ziel)).join(', ')}</td></tr>`}).join('');
+  $('detail').innerHTML=`<div class="dh"><h2>${HL[hh]}</h2><button data-ov="1" class="pbtn">← Übersicht</button></div>
+  <div class="kgrid"><div><b>${o.n}</b>Verteilungen (${o.m} Mieter, ${o.np} ohne Plan)</div><div><b>${o.bel}</b>belegte Abgänge (${o.res} Reserve)</div><div><b>${o.ab} / ${o.rb}</b>App: abgeklemmt / Rückbau</div>${o.k.uv?`<div><b>${o.k.p} %</b>Kaiser: ${o.k.ok} fertig · ${o.k.tw} teilw. · ${o.k.no} offen</div><div><b>${o.k.q}</b>offene Kaiser-Fragen</div>`:''}<div><b>${o.isp.length}</b>ISP: ${esc(o.isp.join(', ')||'–')}</div></div>
+  <details class="vbx gwx" open><summary>Vernetzung Kabelgewerke (Intralogistik / außerhalb)</summary>${gewSchema(hh)}</details>
+  <details class="vbx"><summary>Schema Einspeisung NSHV → UV → ISP</summary>${hallSchema(hh)}</details>
+  <div class="scroll"><table class="ov"><thead><tr><th>UV</th><th>Einspeisung</th><th>Abgänge</th><th>abgekl. / Rückb.</th><th>Kaiser</th><th>Fragen</th><th>speist ISP</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+document.addEventListener('click',e=>{const hv=e.target.closest('[data-hall]');if(hv){e.stopPropagation();showHall(hv.dataset.hall);return}
+  if(e.target.closest('[data-ov]')||e.target.id==='ovh'){e.stopPropagation();showOv()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('tr[data-hall],tr[data-n]'))e.target.click()});
+/* ---- Schema-Helfer (SVG-Baum, links → rechts) ---- */
+function treeSvg(roots,o={}){const W=o.w||150,H=26,CX=o.cx||195,RY=32;let y=0,maxD=0;const N=[],E=[];
+  const lay=(n,d)=>{maxD=Math.max(maxD,d);const ks=n.kids||[];let cy;if(!ks.length){cy=y;y+=RY}else{const ys=ks.map(k=>lay(k,d+1));cy=(ys[0]+ys[ys.length-1])/2;ks.forEach((k,i)=>E.push([d,cy,d+1,ys[i],k.dash]))}N.push({n,d,cy});return cy};
+  roots.forEach(r=>{lay(r,0);y+=6});const hgt=Math.max(y,RY),wid=(maxD)*CX+W+4;
+  let s=`<svg class="tsvg" viewBox="0 0 ${wid} ${hgt}" width="${wid}" height="${hgt}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(o.label||'Schema')}">`;
+  for(const [d1,y1,d2,y2,dash] of E){const x1=d1*CX+W,x2=d2*CX,xm=(x1+x2)/2;s+=`<path d="M${x1} ${y1+H/2}H${xm}V${y2+H/2}H${x2}" class="tl${dash?' td':''}"/>`}
+  for(const {n,d,cy} of N){const x=d*CX;const a=n.a?Object.entries(n.a).map(([k,v])=>` ${k}="${esc(v)}"`).join(''):'';
+    const t=String(n.t),tt=t.length>22?t.slice(0,21)+'…':t;
+    s+=`<g class="tn ${n.c||''}"${a}${n.a?' tabindex="0"':''}><title>${esc(n.tip||t)}</title><rect x="${x}" y="${cy}" width="${W}" height="${H}" rx="4"/><text x="${x+8}" y="${cy+17}">${esc(tt)}</text>${n.b!=null&&n.b!==''?`<text class="tb" x="${x+W-6}" y="${cy+17}" text-anchor="end">${esc(n.b)}</text>`:''}</g>`}
+  return `<div class="tsc">${s}</svg></div>`}
+const TLEG='<div class="clg"><span><i class="lg-n"></i>NSHV-Feld</span><span><i class="lg-uv"></i>Unterverteilung</span><span><i class="lg-m"></i>Mieter</span><span><i class="lg-isp"></i>ISP</span><span>Kasten anklicken: Details</span></div>';
+function hallSchema(hh){const inH=n=>UV[n]&&UV[n].h===hh;
+  const node=n=>{const ks=(kids[n]||[]).filter(inH).map(node);const f=[...new Set((feeds[n]||[]).map(x=>x.ziel))].map(z=>({t:z,c:'n-isp',a:{'data-i':z}}));const c=cnt(n);
+    return {t:n,c:'n-uv'+(isM(n)?' n-m':'')+(c.abgeklemmt+c.rueckbau?' n-ab':''),a:{'data-n':n},b:(UV[n].n_abg!=null?(+UV[n].n_abg-(+UV[n].n_res||0)):''),tip:n+(UV[n].zul?' · '+UV[n].zul:''),kids:[...ks,...f]}};
+  const tops=Object.keys(UV).filter(n=>inH(n)&&!inH(UV[n].parent)).sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+  const G=new Map();for(const n of tops){const u=UV[n],p=u.parent;const k=p==='unbekannt'?'Einspeisung ?':p.startsWith('NSHV')?p.replace('NSHV ','NSHV')+' · '+feldOf(u.abg).replace('Feld ','F'):p+' (Halle '+(UV[p]?.h||'?')+')';(G.get(k)||G.set(k,[]).get(k)).push(n)}
+  const roots=[...G.entries()].sort((a,b)=>a[0].localeCompare(b[0],'de',{numeric:true})).map(([k,l])=>({t:k,c:'n-src',a:UV[UV[l[0]].parent]?{'data-n':UV[l[0]].parent}:null,kids:l.map(node)}));
+  return treeSvg(roots,{label:'Schema '+HL[hh]})+TLEG}
+function ispSchema(i){const lk=L.filter(l=>l.ziel===i),f=lk.filter(l=>l.art.startsWith('Einspeisung'));
+  const chain=f.map(l=>{const p=pathOf(l.uv);let n={t:i,c:'n-isp n-cur',b:'',kids:[]};let cur={t:l.uv,c:'n-uv',a:{'data-n':l.uv},b:l.abg||'',kids:[n]};for(let k=p.length-2;k>=1;k--)cur={t:p[k],c:'n-uv',a:{'data-n':p[k]},kids:[cur]};return {t:p[0].replace(/^NSHV /,'NSHV'),c:'n-src',kids:[cur]}});
+  const roots=chain.length?chain:[{t:'Einspeisung ?',c:'n-src',kids:[{t:i,c:'n-isp n-cur',kids:[]}]}];
+  const isp=roots.map(r=>{let x=r;while(x.kids?.length)x=x.kids[0];return x});
+  const num=i.replace('ISP ',''),K=BM?BM.kop.filter(k=>k.isp.includes(num)):[];
+  const mon=[...new Set(lk.filter(l=>!l.art.startsWith('Einspeisung')).map(l=>l.uv))];
+  const leaf=[...(K.length?[{t:'BMA-Ansteuerung',c:'n-src n-bma',kids:K.map(k=>({t:'MG '+k.mg+'/'+k.mn,c:'n-bma',a:{'data-mg':k.mg},b:'BMZ '+k.bmz+' L'+k.loop,tip:k.bez+'\n'+k.ch}))}]:[]),...(mon.length?[{t:'GLT-Aufschaltung UV',c:'n-src',kids:mon.slice(0,30).map(u=>({t:u,c:'n-uv',a:{'data-n':u},dash:1}))}]:[])];
+  isp[0].kids=leaf;
+  return treeSvg(roots,{label:'Schema '+i})+'<div class="clg"><span><i class="lg-n"></i>Einspeisung</span><span><i class="lg-uv"></i>UV</span><span><i class="lg-isp"></i>ISP</span><span><i class="lg-bma"></i>BMA-Koppler (Brandfallsteuerung)</span><span>gestrichelt: GLT-Datenpunkte</span></div>'}
+
+/* ---- BMA ---- */
+let BM=null,BST={},bmCf=null;
+const BSL={ein:'in Betrieb',aus:'abgeschaltet',still:'stillgelegt'};
+const ARTL={ATM:'Autom. Melder','ATM-ZD':'Autom. Melder Zwischendecke','ATM-DB':'Autom. Melder Doppelboden',RAS:'Rauchansaugsystem',DKM:'Druckknopfmelder',FSE:'Freischaltelement',ADS:'Alarmdruckschalter (Sprinkler)',STM:'Strömungsmelder (Sprinkler)',Sirenen:'Sirenen',Koppler:'Koppler (Steuerung)',Tableau:'Evakuierungstableau'};
+const bKat=a=>/^ATM|RAS/.test(a)?'atm':/DKM|FSE/.test(a)?'dkm':/ADS|STM/.test(a)?'spr':'st';
+const bSt=nr=>(BST['MG'+nr]||{}).st||'ein';
+const bOpen=z=>/offen|vermutet|kein/.test(z||'');
+const TL=t=>t==='P'?'Pforten':'Hallenteil '+t;
+function bmaPrep(d){BM=d;for(const s of d.sg)s.h=s.t==='SPZ'?'3':s.t[0];for(const m of d.mg){m.sg=d.sg.filter(s=>s.mg.includes(m.nr));m.k=d.kop.filter(k=>k.mg===m.nr)}}
+function bVis(m){if(!FS.h)fGet();if(!FS.h.has(m.h))return false;if(!q)return true;return ('mg'+m.nr+' mg '+m.nr+' bmz '+m.bmz+' '+m.art+' '+m.bez+' '+m.geb+' '+m.eb+' '+m.sg.map(s=>s.g+' '+s.bez).join(' ')+' '+m.k.map(k=>k.bez+' '+k.ch).join(' ')).toLowerCase().includes(q)}
+const bDot=st=>`<span class="bd b-${st}" title="${BSL[st]}"></span>`;
+const ebS=e=>e||'–';
+function renderBma(){if(!BM){$('tree').innerHTML='<div class="empty">BMA-Daten werden geladen …</div>';return}let h='';
+  for(const hh of ['1','2','3','4','5','0']){if(FS.h&&!FS.h.has(hh))continue;const ms=BM.mg.filter(m=>m.h===hh&&bVis(m));if(!ms.length)continue;
+    const k='B'+hh,o=open.has(k)||q,na=ms.filter(m=>bSt(m.nr)==='aus').length;
+    h+=`<div class="row n-hall" data-t="${k}"><span class="tw">${o?'▾':'▸'}</span><span class="nm" data-bh="${hh}">${hh==='0'?'Pforten / Außen':HL[hh]}</span>${na?`<span class="ci" title="${na} abgeschaltet">${na}</span>`:''}<span class="cnt">${ms.length} MG</span></div>`;
+    if(!o)continue;h+='<div class="kids">';
+    for(const t of [...new Set(ms.map(m=>m.t))].sort()){const mt=ms.filter(m=>m.t===t),kt='BT'+t,ot=open.has(kt)||q;
+      h+=`<div class="row n-feld" data-t="${kt}"><span class="tw">${ot?'▾':'▸'}</span><b>${TL(t)}</b> <span class="tag">${mt.length}</span></div>`;if(!ot)continue;h+='<div class="kids">';
+      for(const e of [...new Set(mt.map(m=>m.eb))].sort()){const me=mt.filter(m=>m.eb===e),ke='BE'+t+e,oe=open.has(ke)||q;
+        h+=`<div class="row n-feld" data-t="${ke}"><span class="tw">${oe?'▾':'▸'}</span>Ebene ${esc(ebS(e))} <span class="tag">${me.length}</span></div>`;if(!oe)continue;
+        h+='<div class="kids">'+me.map(m=>{const st=bSt(m.nr),of=m.sg.some(s=>bOpen(s.zu));return `<div class="row${sel==='MG'+m.nr?' sel':''}" tabindex="0" data-mg="${m.nr}">${bDot(st)}<span class="nm">MG ${m.nr}</span><span class="bi">${esc(m.art)} ${m.anz>1?m.anz:''} · ${esc(m.bez)}</span>${of?'<span class="bq" title="Zuordnung Sprinklergruppe offen/vermutet">?</span>':''}</div>`}).join('')+'</div>'}
+      h+='</div>'}
+    h+='</div>'}
+  $('tree').innerHTML=h||'<div class="empty">Keine Treffer.</div>'}
+function bAgg(ms){const o={n:ms.length,mel:0,atm:0,dkm:0,spr:0,st:0,ein:0,aus:0,still:0,bmz:new Set()};for(const m of ms){o[bKat(m.art)]++;if(/ATM|DKM|RAS|FSE/.test(m.art))o.mel+=m.anz;o[bSt(m.nr)]++;String(m.bmz).split('/').filter(Boolean).forEach(b=>o.bmz.add(+b))}return o}
+function bStat(hh){const ms=BM.mg.filter(m=>m.h===hh),sg=BM.sg.filter(s=>s.h===hh);return Object.assign(bAgg(ms),{ms,sg,hg:sg.filter(s=>s.typ==='Hauptgruppe').length,tg:sg.filter(s=>s.typ.startsWith('Teilgruppe')).length,zo:sg.filter(s=>bOpen(s.zu)).length,teile:[...new Set(ms.map(m=>m.t))].sort()})}
+const bBar=o=>{const t=o.n||1;return `<span class="bsb" title="${o.ein} in Betrieb · ${o.aus} abgeschaltet · ${o.still} stillgelegt"><i class="b-ein" style="width:${100*o.ein/t}%"></i><i class="b-aus" style="width:${100*o.aus/t}%"></i><i class="b-still" style="width:${100*o.still/t}%"></i></span>`};
+const bLeg='<div class="note"><span class="bd b-ein"></span> in Betrieb &nbsp; <span class="bd b-aus"></span> abgeschaltet &nbsp; <span class="bd b-still"></span> stillgelegt &nbsp; <span class="bq">?</span> Zuordnung Sprinklergruppe offen/vermutet</div>';
+const bmzL=b=>String(b).padStart(2,'0');
+function netSvg(){const B=BM.bmz,w=124,h=64,gx=26,per=6;let s='';const pos=B.map((b,i)=>{const r=Math.floor(i/per),c=r%2?per-1-(i%per):i%per;return [c*(w+gx)+4,r*(h+40)+4]});
+  const W=per*(w+gx),Hh=Math.ceil(B.length/per)*(h+40);
+  for(let i=1;i<B.length;i++){const [x1,y1]=pos[i-1],[x2,y2]=pos[i];s+=y1===y2?`<path class="tl tnet" d="M${Math.min(x1,x2)+w} ${y1+h/2}H${Math.max(x1,x2)}"/>`:`<path class="tl tnet" d="M${x1+w/2} ${y1+h}V${y2}"/>`}
+  B.forEach((b,i)=>{const [x,y]=pos[i],n=+b[0],ms=BM.mg.filter(m=>String(m.bmz).split('/').includes(String(n))),a=bAgg(ms),lp=new Set(ms.flatMap(m=>String(m.loop).split('/')).filter(x=>/^\d+$/.test(x)));
+    s+=`<g class="tn n-bmz${a.aus?' n-ab':''}" data-bmz="${n}" tabindex="0"><title>${esc('BMZ '+b[0]+' · '+b[1])}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text x="${x+8}" y="${y+18}" class="tbig">BMZ ${b[0]}</text><text x="${x+8}" y="${y+34}">${esc(b[1].split(' (')[0].replace(' BMZ-Raum','').slice(0,17))}</text><text x="${x+8}" y="${y+52}" class="tb">${lp.size} Loops · ${a.n} MG${a.aus?' · '+a.aus+' aus':''}</text></g>`});
+  return `<div class="tsc"><svg class="tsvg" viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Vernetzung BMZ 01–11">${s}</svg></div><div class="note">Vernetzung lt. Schema 2013 (CAT7/Glasfaser, redundante Netzwerkkarten). BMZ anklicken: Loops und MG.</div>`}
+function showBmaOv(){sel=null;render();if(!BM)return;const H=['1','2','3','4','5','0'].map(h=>[h,bStat(h)]).filter(([h,o])=>o.n);const T=bAgg(BM.mg);
+  $('detail').innerHTML=`<div class="dh"><h2>BMA-Übersicht</h2><span class="tag">MGVZ 14.07.2022</span></div>
+  <div class="kgrid"><div><b>11</b>BMZ (vernetzt)</div><div><b>${T.n}</b>Meldergruppen</div><div><b>${T.mel}</b>Melder (ATM/DKM/RAS)</div><div><b class="c-ein">${T.ein}</b>in Betrieb</div><div><b class="c-aus">${T.aus}</b>abgeschaltet</div><div><b>${BM.kop.length}</b>Koppler-Module</div></div>
+  <h3>Schema Zentralenvernetzung</h3>${netSvg()}${bpNet()}
+  <h3>Hallen</h3><div class="scroll"><table class="ov"><thead><tr><th>Halle</th><th>BMZ</th><th>MG</th><th>Melder</th><th>ATM</th><th>DKM</th><th>Sprinkler</th><th>Sirene / Koppler</th><th>Zuordn. offen</th><th>Status</th><th>abge&shy;schaltet</th></tr></thead><tbody>
+  ${H.map(([h,o])=>`<tr data-bh="${h}" tabindex="0"><td><b>${h==='0'?'Pforten':HL[h]}</b></td><td>${[...o.bmz].sort((a,b)=>a-b).map(bmzL).join(', ')}</td><td>${o.n}</td><td>${o.mel}</td><td>${o.atm}</td><td>${o.dkm}</td><td>${o.spr}</td><td>${o.st}</td><td>${o.zo?`<span class="c-q">${o.zo}</span>`:'0'}</td><td class="bc">${bBar(o)}</td><td>${o.aus?`<b class="c-aus">${o.aus}</b>`:'0'}${o.still?` <span class="mut">+${o.still} still</span>`:''}</td></tr>`).join('')}
+  </tbody></table></div>${bLeg}
+  <details class="vbx"><summary>Hinweise zu den Unterlagen (${BM.hinw.length})</summary><ul style="font-size:13px">${BM.hinw.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="note">Quellen: ${BM.quelle.map(esc).join(' · ')}</div></details>`}
+function showBMZ(n){sel='BMZ'+n;render();const b=BM.bmz[n-1],ms=BM.mg.filter(m=>String(m.bmz).split('/').includes(String(n))),a=bAgg(ms);
+  const L2=new Map();for(const m of ms){const ls=String(m.loop).split('/').filter(x=>/^\d+$/.test(x));const k=ls.length?ls[0]:'?';(L2.get(k)||L2.set(k,[]).get(k)).push(m)}
+  const ks=[...L2.keys()].sort((x,y)=>(x==='?')-(y==='?')||x-y);
+  $('detail').innerHTML=`<div class="dh"><h2>BMZ ${b[0]}</h2><span class="tag">${esc(b[1])}</span><button data-bov="1" class="pbtn">← BMA-Übersicht</button></div>
+  <div class="kgrid"><div><b>${ks.filter(k=>k!=='?').length}</b>Loops</div><div><b>${a.n}</b>MG</div><div><b>${a.mel}</b>Melder</div><div><b class="c-ein">${a.ein}</b>in Betrieb</div><div><b class="c-aus">${a.aus}</b>abgeschaltet</div></div>
+  <div class="note">Ringe lt. Schema: ${esc(BM.ringe[String(n)]||'–')}</div>${bpBMZ(n)}
+  <h3>Loop-Schema</h3><div class="lps">${ks.map(k=>{const l=L2.get(k);return `<div class="lp"><span class="lpn">${k==='?'?'ohne Loop':'Loop '+k}</span><span class="lpw"><span class="lpz">BMZ ${b[0]}</span>${l.map(m=>`<a class="mgc k-${bKat(m.art)} b-${bSt(m.nr)}" data-mg="${m.nr}" title="${esc('MG '+m.nr+' · '+(ARTL[m.art]||m.art)+' ('+m.anz+') · '+m.geb+' '+m.eb+' · '+m.bez)}">${m.nr}</a>`).join('')}<span class="lpz">↩</span></span></div>`}).join('')}</div>
+  <div class="clg"><span><i class="lg-atm"></i>autom. Melder</span><span><i class="lg-dkm"></i>Druckknopf</span><span><i class="lg-spr"></i>Sprinkler ADS/STM</span><span><i class="lg-st"></i>Sirene/Koppler/Tableau</span><span><i class="lg-aus"></i>abgeschaltet</span></div>
+  <div class="note">MG auf mehreren Loops sind beim ersten Loop eingetragen. Loop = Ringbus BMZ → Melder → BMZ.</div>`}
+function bmTable(ms,chk){return `<div class="scroll"><table class="ov"><thead><tr>${chk?'<th></th>':''}<th>MG</th><th>Art</th><th>Anz.</th><th>Ebene</th><th>Bezeichnung</th><th>BMZ/Loop</th><th>Status</th><th>Zeitraum / Bemerkung</th></tr></thead><tbody>${ms.map(m=>{const d=BST['MG'+m.nr]||{},st=bSt(m.nr);
+  return `<tr data-mg="${m.nr}" tabindex="0">${chk?`<td><input type="checkbox" class="bchk" value="${m.nr}" aria-label="MG ${m.nr} auswählen"></td>`:''}<td><b>${m.nr}</b></td><td title="${esc(ARTL[m.art]||m.art)}">${esc(m.art)}</td><td>${m.anz}</td><td>${esc(ebS(m.eb))}</td><td>${esc(m.bez)}${m.sg.length?` <span class="mut">${m.sg.map(s=>`<span class="${bOpen(s.zu)?'c-q':''}">${esc(s.g)}</span>`).join(', ')}</span>`:''}</td><td>${m.bmz?esc(m.bmz+' / '+(m.loop||'–')):'<span class="c-q">–</span>'}</td><td>${bDot(st)} ${BSL[st]}</td><td>${esc([d.von&&d.bis?d.von+' – '+d.bis:d.von||d.bis||'',d.kom||''].filter(Boolean).join(' · '))}</td></tr>`}).join('')}</tbody></table></div>`}
+function showBmaHall(hh){sel='BH:'+hh;open.add('B'+hh);render();if(!BM)return;const o=bStat(hh);
+  const sgo=o.sg.filter(s=>!s.mg.length||bOpen(s.zu));
+  $('detail').innerHTML=`<div class="dh"><h2>BMA ${hh==='0'?'Pforten / Außen':HL[hh]}</h2><button data-bov="1" class="pbtn">← BMA-Übersicht</button></div>
+  <div class="kgrid"><div><b>${o.n}</b>MG (${o.teile.map(TL).join(', ').replace(/Hallenteil /g,'')})</div><div><b>${o.mel}</b>Melder</div><div><b>${[...o.bmz].sort((a,b)=>a-b).map(bmzL).join(', ')}</b>BMZ</div><div><b class="c-ein">${o.ein}</b>in Betrieb</div><div><b class="c-aus">${o.aus}</b>abgeschaltet</div>${o.sg.length?`<div><b>${o.hg} / ${o.tg}</b>Sprinklergr. Haupt / Teil</div>`:''}</div>
+  ${bpHall(hh)}<div class="bact">${DB?`<span>Auswahl:</span><button class="pbtn" data-bset="aus">abschalten</button><button class="pbtn" data-bset="ein">in Betrieb</button><button class="pbtn" data-bset="still">stillgelegt</button><input id="bvon" type="date" aria-label="von"><input id="bbis" type="date" aria-label="bis"><input id="bkom" placeholder="Bemerkung, z. B. KW51 Minimax" aria-label="Bemerkung">`:'<span class="note">Status nur mit Datenbank änderbar.</span>'}</div>
+  ${o.teile.map(t=>{const mt=o.ms.filter(m=>m.t===t);return `<details class="vbx" open><summary><label><input type="checkbox" class="ball" data-t="${t}"> ${TL(t)}</label><span class="tag">${mt.length} MG</span><span class="tag">${bAgg(mt).aus} aus</span></summary>`+bmTable(mt,!!DB)+'</details>'}).join('')}
+  ${sgo.length?`<h3>Sprinklergruppen ohne eindeutige MG (${sgo.length})</h3><div class="scroll"><table class="ov"><thead><tr><th>Gruppe</th><th>Bezeichnung</th><th>Ventil</th><th>Ebene</th><th>MG lt. Liste</th><th>Zuordnung</th><th>Bemerkung</th></tr></thead><tbody>${sgo.map(s=>`<tr><td>${esc(s.g)}</td><td>${esc(s.bez)}</td><td>${esc(s.ventil)} ${esc(s.dn)}</td><td>${esc(s.eb)}</td><td>${esc(s.mgl)}</td><td class="c-q">${esc(s.zu)}</td><td>${esc(s.bem)}</td></tr>`).join('')}</tbody></table></div>`:''}${bLeg}`}
+function mgSchema(m){const b=String(m.bmz).split('/')[0],kids=[];
+  for(const s of m.sg)kids.push({t:'Spr.-Gr. '+s.g,c:'n-spr',b:s.typ.startsWith('Teil')?'Teil':'Haupt',tip:s.bez+' · '+s.zu,dash:bOpen(s.zu)});
+  for(const k of m.k){const outs=(k.ch.match(/A\d[^|]*=[^|]+/g)||[]).filter(x=>!/=\s*(-|frei)\s*$/.test(x));const ins=(k.ch.match(/E\d[^|]*=[^|]+/g)||[]).filter(x=>!/=\s*(-|frei)\s*$/.test(x));
+    kids.push({t:'Modul '+k.mn+' · Adr '+k.adr,c:'n-bma',b:'L'+k.loop,tip:k.bez+'\n'+k.ch,kids:[...outs.map(x=>{const i=(x.match(/ISP ?(\d+|X)\b/)||[])[1];return {t:x.replace(/^A\d+\s*=\s*/,'→ '),c:i&&ISP['ISP '+i]?'n-isp':'n-out',a:i&&ISP['ISP '+i]?{'data-i':'ISP '+i}:null,tip:x}}),...ins.map(x=>({t:x.replace(/^E\d+\s*=\s*/,'← '),c:'n-in',tip:x,dash:1}))]})}
+  const mg={t:'MG '+m.nr,c:'n-cur n-mg b-'+bSt(m.nr),b:m.anz+' '+m.art,kids};
+  return treeSvg([{t:'BMZ '+bmzL(b||'?'),c:'n-bmz',a:b?{'data-bmz':b}:null,kids:[{t:'Loop '+(m.loop||'?'),c:'n-src',kids:[mg]}]}],{w:170,cx:205,label:'Schema MG '+m.nr})}
+function showMG(nr){const m=BM.mg.find(x=>x.nr==nr);if(!m)return;sel='MG'+nr;open.add('B'+m.h);open.add('BT'+m.t);open.add('BE'+m.t+m.eb);render();const d=BST['MG'+nr]||{},st=bSt(nr);
+  $('detail').innerHTML=`<div class="dh"><h2>MG ${m.nr}</h2><span class="tag">${esc(ARTL[m.art]||m.art)}</span><span class="tag">${esc(m.geb)} ${esc(m.eb)}</span><button data-bh="${m.h}" class="pbtn">← BMA ${m.h==='0'?'Pforten':HL[m.h]}</button></div>
+  <div class="facts"><div><span>Status</span>${bDot(st)} <b>${BSL[st]}</b>${d.von||d.bis?' · '+esc((d.von||'?')+' – '+(d.bis||'?')):''}</div><div><span>Bezeichnung</span>${esc(m.bez)}</div><div><span>Elemente</span>${m.anz} × ${esc(ARTL[m.art]||m.art)}</div><div><span>Zentrale</span>${m.bmz?'BMZ '+esc(m.bmz)+' · Loop '+esc(m.loop||'–'):'<span class="c-q">nicht im MGVZ 2022</span>'}</div></div>
+  ${DB?`<div class="bact"><button class="pbtn" data-bset1="aus">abschalten</button><button class="pbtn" data-bset1="ein">in Betrieb</button><button class="pbtn" data-bset1="still">stillgelegt</button><input id="bvon" type="date" value="${esc(d.von||'')}" aria-label="von"><input id="bbis" type="date" value="${esc(d.bis||'')}" aria-label="bis"><input id="bkom" value="${esc(d.kom||'')}" placeholder="Bemerkung" aria-label="Bemerkung"></div>`:''}
+  ${bpMG(m)}<h3>Schema</h3>${mgSchema(m)}
+  ${m.sg.length?`<h3>Sprinklergruppen (${m.sg.length})</h3><div class="scroll"><table class="ov"><thead><tr><th>Gruppe</th><th>Typ</th><th>Bezeichnung</th><th>Ventil</th><th>Ebene / Achse</th><th>Zuordnung</th></tr></thead><tbody>${m.sg.map(s=>`<tr><td><b>${esc(s.g)}</b></td><td>${esc(s.typ)}</td><td>${esc(s.bez)}${s.bem?`<div class="mut">${esc(s.bem)}</div>`:''}</td><td>${esc(s.ventil)} ${esc(s.dn)}</td><td>${esc([s.eb,s.achse].filter(Boolean).join(' · '))}</td><td class="${bOpen(s.zu)?'c-q':''}">${esc(s.zu)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${m.k.length?`<h3>Koppler (${m.k.length})</h3><div class="scroll"><table class="ov"><thead><tr><th>Modul</th><th>Bezeichnung</th><th>Loop / Adr.</th><th>Kanäle</th></tr></thead><tbody>${m.k.map(k=>`<tr><td>${esc(k.mn)}</td><td>${esc(k.bez)}</td><td>${esc(k.loop+' / '+k.adr)}</td><td>${esc(k.ch)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${(d.log||[]).length?`<h3>Verlauf</h3><ul class="clist">${d.log.slice().reverse().map(l=>`<li><span class="cm">${esc(new Date(l.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))}</span> → ${esc(BSL[l.st]||l.st)}${l.von||l.bis?' ('+esc((l.von||'?')+' – '+(l.bis||'?'))+')':''}${l.kom?' · '+esc(l.kom):''}</li>`).join('')}</ul>`:''}`}
+let bBusy=Promise.resolve();
+function bWrite(nrs,st){const von=$('bvon')?.value||'',bis=$('bbis')?.value||'',kom=$('bkom')?.value.trim()||'';
+  for(const nr of nrs)bBusy=bBusy.then(async()=>{const k='MG'+nr,cur=BST[k]||{nr,st:'ein',log:[]},n=JSON.parse(JSON.stringify(cur));
+    n.st=st;n.von=st==='ein'?'':von;n.bis=st==='ein'?'':bis;n.kom=kom;n.log=(n.log||[]).concat([{at:Date.now(),by:UID,st,von:n.von,bis:n.bis,kom}]).slice(-30);n.updated=Date.now();n.by=UID;
+    try{await DB.collection('bma').doc(k).set(n);BST[k]=n}catch(e){toast('Speichern fehlgeschlagen: '+(e&&e.code||e))}});
+  return bBusy.then(()=>{toast(nrs.length+' MG → '+BSL[st]);bRefresh()})}
+function bRefresh(){if(view!=='bma')return;render();const s=String(sel||''),busy=document.activeElement?.closest?.('.bact')||document.querySelector('.bchk:checked');if(busy)return;
+  if(s.startsWith('MG'))showMG(s.slice(2));else if(s.startsWith('BH:'))showBmaHall(s.slice(3));else if(s.startsWith('BMZ'))showBMZ(+s.slice(3));else if(!s)showBmaOv()}
+function bmaSub(){DB.collection('bma').onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();BST=o;if(BM)bRefresh()},e=>{})}
+function toBma(){if(view!=='bma'){view='bma';setP(VB,'v-bma')}}
+document.addEventListener('click',e=>{const t=e.target;
+  const bs=t.closest('[data-bset]');if(bs){e.stopPropagation();const nrs=[...document.querySelectorAll('.bchk:checked')].map(x=>+x.value);if(!nrs.length){toast('Erst MG auswählen (Häkchen).');return}
+    if(bs.dataset.bset==='aus'&&bmCf!==bs){bmCf=bs;bs.textContent=nrs.length+' MG abschalten?';setTimeout(()=>{if(bmCf===bs){bmCf=null;bs.textContent='abschalten'}},6000);return}bmCf=null;bWrite(nrs,bs.dataset.bset).then(()=>showBmaHall(String(sel).slice(3)));return}
+  const b1=t.closest('[data-bset1]');if(b1){e.stopPropagation();bWrite([+String(sel).slice(2)],b1.dataset.bset1).then(()=>showMG(String(sel).slice(2)));return}
+  if(t.closest('.bact')||t.classList.contains('bchk')){e.stopPropagation();return}
+  if(t.classList.contains('ball')){e.stopPropagation();const tb=t.closest('details').querySelectorAll('.bchk');tb.forEach(c=>c.checked=t.checked);return}
+  if(t.closest('summary label')){e.stopPropagation();return}
+  const mg=t.closest('[data-mg]');if(mg){e.stopPropagation();toBma();showMG(mg.dataset.mg);return}
+  const bz=t.closest('[data-bmz]');if(bz){e.stopPropagation();toBma();showBMZ(+bz.dataset.bmz);return}
+  const bh=t.closest('[data-bh]');if(bh){e.stopPropagation();showBmaHall(bh.dataset.bh);return}
+  if(t.closest('[data-bov]')){e.stopPropagation();showBmaOv();return}
+  if(view==='bma'&&(t.closest('[data-ov]')||t.id==='ovh')){e.stopPropagation();showBmaOv();return}
+  if(view==='bma'){const r=t.closest('[data-n],[data-i]');if(r){view='hall';setP(VB,'v-hall')}}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('tr[data-mg],tr[data-bh],[data-mg],g[data-bmz],g[data-n],g[data-i]'))e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+fetch('bma.json').then(r=>r.json()).then(d=>{bmaPrep(d);if(view==='bma'){render();showBmaOv()}else if(sel&&ISP?.[sel])showISP(sel)}).catch(()=>{});
+/* ---- Kabelgewerke je Halle ---- */
+let GW=null,ZO={};
+const ZB=['au','ft','pt'],ZC={au:'#f1f3f5',ft:'#fff4e6',pt:'#e7f5ff'},ZT={au:'außerhalb Intralogistik',ft:'Intralogistik · Fördertechnik',pt:'Intralogistik · Pick Tower'};
+const zKey=it=>segc(it.g+'~'+it.id);
+const zOf=it=>(ZO[zKey(it)]||{}).z||it.z;
+function gewSchema(hh){if(!GW)return '<div class="note">Daten werden geladen …</div>';
+  const I=GW.items,byId=(g,id)=>I.find(x=>x.g===g&&x.id===id);const N=[],E=[],add=(col,z,o)=>{o.col=col;o.z=z;N.push(o);return o};
+  const uvs=Object.keys(UV).filter(n=>UV[n].h===hh),inH=n=>UV[n]&&UV[n].h===hh,ord=[];
+  const dep={};const dfs=(n,d)=>{ord.push(n);dep[n]=d;(kids[n]||[]).filter(inH).forEach(c=>dfs(c,d+1))};uvs.filter(n=>!inH(UV[n].parent)).sort((a,b)=>a.localeCompare(b,'de',{numeric:true})).forEach(n=>dfs(n,1));
+  const src={};for(const n of ord){const p=UV[n].parent;if(inH(p))continue;const k=p==='unbekannt'?'Einspeisung ?':p.startsWith('NSHV')?p.replace('NSHV ','NSHV')+' · '+feldOf(UV[n].abg).replace('Feld ','F'):p;if(!src[k])src[k]=add(0,'au',{t:k,c:'n-src',a:UV[p]?{'data-n':p}:null,ext:1,dep:0});E.push([src[k],n,'el'])}
+  const nm={};for(const n of ord){const it=byId('uv',n)||{g:'uv',id:n,z:'au'};nm['uv:'+n]=add(0,zOf(it),{dep:dep[n],t:n,c:'n-uv'+(isM(n)?' n-m':''),a:{'data-n':n},tip:n+'\n'+(it.why||'')+(it.il?.length?'\nversorgt: '+it.il.join(', '):''),b:it.il?.length?'IL':''});const p=UV[n].parent;if(inH(p))E.push(['uv:'+p,'uv:'+n,'el'])}
+  for(const k in src)for(const e of E)if(e[0]===src[k]&&typeof e[1]==='string'&&!e[1].includes(':'))e[1]='uv:'+e[1];
+  const isps=new Set(I.filter(x=>x.g==='isp'&&x.h===hh).map(x=>x.id));for(const n of ord)for(const f of feeds[n]||[])isps.add(f.ziel);
+  for(const i of [...isps].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))){const it=byId('isp',i)||{g:'isp',id:i,z:'au'};nm['isp:'+i]=add(1,zOf(it),{t:i,c:'n-isp',a:{'data-i':i},tip:i+' · '+(it.ort||'')+'\n'+(it.why||'')})}
+  for(const n of ord)for(const f of feeds[n]||[])if(nm['isp:'+f.ziel])E.push(['uv:'+n,'isp:'+f.ziel,'msr']);
+  const G=(GW.bmag||[]).filter(g=>g.h===hh),bz=new Set([...I.filter(x=>x.g==='bmz'&&x.h===hh).map(x=>x.id),...G.map(g=>'BMZ '+String(g.bmz).padStart(2,'0'))]);
+  for(const b of [...bz].sort()){const it=byId('bmz',b),ex=it&&it.h!==hh;nm['bmz:'+b]=add(2,ex?'au':zOf(it),{t:b+(ex?' (Halle '+it.h+')':''),c:'n-bmz'+(ex?' n-src':''),ext:ex,a:{'data-bmz':+b.slice(4)},tip:b+' · '+(it?.ort||'')+'\n'+(it?.why||'')})}
+  for(const g of G.sort((a,b)=>a.bmz-b.bmz||ZB.indexOf(a.z)-ZB.indexOf(b.z))){const b='BMZ '+String(g.bmz).padStart(2,'0'),k='bg:'+g.bmz+g.z;const na=g.mg.filter(x=>bSt(x)==='aus').length;
+    nm[k]=add(2,g.z,{dep:1,t:'BMZ'+String(g.bmz).padStart(2,'0')+' · '+g.mg.length+' MG'+(na?' ('+na+' aus)':''),c:'n-bma'+(na?' n-ab':''),a:{'data-bmz':g.bmz},tip:b+' · '+ZT[g.z]+'\n'+g.mel+' Melder · MG '+g.mg.join(', ')});E.push(['bmz:'+b,k,'bma']);
+    if(BM)for(const kp of BM.kop)if(g.mg.includes(kp.mg))for(const x of kp.isp)if(nm['isp:ISP '+x])E.push([k,'isp:ISP '+x,'bk'])}
+  for(const it of I.filter(x=>x.g==='dv'&&x.h===hh))nm['dv:'+it.id]=add(3,zOf(it),{t:it.id,c:'n-dv',tip:it.id+' · '+(it.ort||'')+'\n'+(it.why||'')});
+  const W0=146,H=22,GY=5,CW=186,LX=112,TOP=24;const cnt={};for(const n of N){const k=n.z+n.col;n.i=cnt[k]=(cnt[k]||0)+1}
+  const bh={};for(const z of ZB)bh[z]=Math.max(1,...[0,1,2,3].map(c=>cnt[z+c]||0))*(H+GY)+18;
+  let y=TOP;const by={};for(const z of ZB){by[z]=y;y+=bh[z]}const HT=y+4,WT=LX+4*CW;
+  for(const n of N){const o=Math.min(n.dep||0,3)*9;n.x=LX+n.col*CW+12+o;n.w=W0-o;n.y=by[n.z]+10+(n.i-1)*(H+GY)}
+  const P=k=>typeof k==='string'?nm[k]:k;let s='';
+  ZB.forEach(z=>{s+=`<rect x="0" y="${by[z]}" width="${WT}" height="${bh[z]}" fill="${ZC[z]}"/><text x="8" y="${by[z]+18}" class="zl">${z==='au'?'außerhalb':'Intralogistik'}</text><text x="8" y="${by[z]+33}" class="zl2">${z==='au'?'Technik, Mezzanine,':z==='ft'?'Fördertechnik':'Pick Tower'}</text>${z==='au'?`<text x="8" y="${by[z]+46}" class="zl2">Räume, Außen</text>`:''}<line x1="0" x2="${WT}" y1="${by[z]}" y2="${by[z]}" class="zb"/>`});
+  ['Elektro (UV)','MSR / GLT (ISP)','BMA','EDV'].forEach((t,i)=>{s+=`<text x="${LX+i*CW+12}" y="16" class="ch">${t}</text>`;if(i)s+=`<line x1="${LX+i*CW}" x2="${LX+i*CW}" y1="${TOP}" y2="${HT}" class="cb"/>`});
+  for(const [a,b,k] of E){const p=P(a),q=P(b);if(!p||!q)continue;let d;
+    if(p.col===q.col){const x=p.x+4;d=`M${x} ${p.y+H}V${q.y+H/2}H${q.x}`}
+    else if(p.col<q.col){const x1=p.x+p.w,x2=q.x;d=`M${x1} ${p.y+H/2}C${x1+40} ${p.y+H/2} ${x2-40} ${q.y+H/2} ${x2} ${q.y+H/2}`}
+    else{const x1=p.x,x2=q.x+q.w;d=`M${x1} ${p.y+H/2}C${x1-40} ${p.y+H/2} ${x2+40} ${q.y+H/2} ${x2} ${q.y+H/2}`}
+    s+=`<path d="${d}" class="ge ge-${k}${p.z!==q.z?' gx':''}"/>`}
+  for(const n of N){const a=n.a?Object.entries(n.a).map(([k,v])=>` ${k}="${esc(v)}"`).join('')+' tabindex="0"':'';const t=String(n.t),mx=Math.floor(n.w/7)-(n.b?6:0),tt=t.length>mx?t.slice(0,mx-1)+'…':t;
+    s+=`<g class="tn ${n.c}"${a}><title>${esc(n.tip||t)}</title><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${H}" rx="4"/><text x="${n.x+7}" y="${n.y+15}">${esc(tt)}</text>${n.b?`<text class="tb" x="${n.x+n.w-5}" y="${n.y+15}" text-anchor="end">${esc(n.b)}</text>`:''}</g>`}
+  const sum=ZB.map(z=>{const c=[0,1,2,3].map(i=>N.filter(n=>n.z===z&&n.col===i&&!n.ext&&!/n-bma/.test(n.c)).length);const mg=N.filter(n=>n.z===z&&/n-bma/.test(n.c)).reduce((a,n)=>a+(+n.t.split(' · ')[1].split(' ')[0]),0);return `<div style="background:${ZC[z]}"><b>${c[0]} UV · ${c[1]} ISP</b>${esc(ZT[z])}<br>${mg} MG · ${c[2]} BMZ · ${c[3]} EDV</div>`}).join('');
+  return `<div class="kgrid">${sum}</div><div class="tsc"><svg class="tsvg gsvg" viewBox="0 0 ${WT} ${HT}" style="width:100%;max-width:${WT}px;height:auto" role="img" aria-label="Kabelgewerke ${HL[hh]}">${s}</svg></div>
+  <div class="clg"><span><i style="border-top:2px solid var(--blue);height:0;width:16px"></i>Energie NSHV → UV</span><span><i style="border-top:2px solid var(--acc);height:0;width:16px"></i>UV → ISP</span><span><i style="border-top:2px solid #c92a2a;height:0;width:16px"></i>BMZ → Meldergruppen</span><span><i style="border-top:2px dashed #c92a2a;height:0;width:16px"></i>BMA-Steuerung → ISP</span><span><i style="border-top:2px solid #f08c00;height:0;width:16px"></i>Energie-Leitung wechselt Zone</span><span>IL = UV versorgt Fördertechnik/Regale</span></div>
+  <details class="vbx"><summary>Zuordnung Intralogistik prüfen / ändern</summary>${zTable(hh)}<div class="note">${GW.hinw.map(esc).join('<br>')}</div></details>`}
+function zTable(hh){const L2=GW.items.filter(x=>x.h===hh).sort((a,b)=>a.g.localeCompare(b.g)||a.id.localeCompare(b.id,'de',{numeric:true}));const GL={uv:'Elektro',isp:'MSR',bmz:'BMA',dv:'EDV'};
+  return `<div class="scroll"><table class="ov"><thead><tr><th>Element</th><th>Gewerk</th><th>Standort</th><th>Begründung</th><th>Zone</th></tr></thead><tbody>${L2.map(x=>{const o=ZO[zKey(x)];return `<tr><td><b>${esc(x.id)}</b></td><td>${GL[x.g]}</td><td>${esc([x.eb,x.oks,x.ort].filter(Boolean).join(' · '))}</td><td class="mut">${o?'manuell geändert':esc(x.why)}</td><td><select class="zsel" data-zk="${esc(zKey(x))}" aria-label="Zone ${esc(x.id)}"${DB?'':' disabled'}>${ZB.map(z=>`<option value="${z}"${zOf(x)===z?' selected':''}>${ZT[z]}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`}
+document.addEventListener('change',e=>{const s=e.target.closest?.('.zsel');if(!s||!DB)return;const k=s.dataset.zk;DB.collection('zone').doc(k).set({z:s.value,by:UID,at:Date.now()}).then(()=>{ZO[k]={z:s.value};toast('Zone gespeichert');const m=String(sel||'');if(m.startsWith('H:')){const op=document.querySelector('.gwx details[open]');showHall(m.slice(2));if(op)document.querySelector('.gwx details').open=true}}).catch(er=>toast('Speichern fehlgeschlagen: '+(er&&er.code||er)))});
+function zSub(){DB.collection('zone').onSnapshot(snap=>{const o={};for(const d of snap.docs)o[d.id]=d.data();ZO=o},e=>{})}
+fetch('gewerke.json').then(r=>r.json()).then(d=>{GW=d;if(String(sel||'').startsWith('H:')&&view!=='bma')showHall(String(sel).slice(2))}).catch(()=>{});
+/* ---- BMA-Originalpläne ---- */
+let BP=[];
+const bpLab=p=>p.halle?(p.halle.toUpperCase()+' '+p.ebene+(/_ringe/.test(p.f)?' Ringe':'')):p.titel.replace('BMA Schema ','Schema ');
+const bpOrd=p=>(p.ebene==='Mezzanine'?'E+1.5':p.ebene||'')+(/_ringe/.test(p.f)?'b':'a');
+function bpFor(t){return BP.filter(p=>p.halle&&p.halle.split('+').includes(t)).sort((a,b)=>bpOrd(a).localeCompare(bpOrd(b)))}
+function bpRot(f){try{return +localStorage.getItem('bprot:'+f)||0}catch(e){return 0}}
+function bpPage(p){const k='B:'+p.f,r=bpRot(p.f);LOC=LOC||{loc:{},pages:{}};LOC.pages[k]={W:r%180?p.h:p.w,H:r%180?p.w:p.h,img:'bma-plan/'+p.f,title:p.titel+' · '+p.quelle,rot:r,f:p.f};return k}
+function openBP(f,list){const p=BP.find(x=>x.f===f);if(!p)return;list=(list||[p]).filter(Boolean);
+  const pg={};for(const x of list)pg[bpPage(x)]=[];const cur='B:'+f;
+  PV={n:'BMA',pg,cur,bma:1,ret:document.activeElement};$('pv').classList.add('bma');$('pv-sub').textContent='BMA-Bestandsplan RK-Montage · Melder nicht maschinell verortbar';
+  $('pv-tabs').innerHTML=(list.length>1?list.map(x=>`<button data-pp="B:${esc(x.f)}" aria-pressed="${x.f===f}">${esc(bpLab(x))}</button>`).join(''):'')+'<button id="pv-r" title="Plan um 90° drehen">⟳ drehen</button>';
+  $('pv').hidden=false;$('pvbg').hidden=false;showPage(cur);$('pv-x').focus()}
+function bpApplyRot(){const P=LOC.pages[PV.cur];if(!P||!P.f||!P.rot)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),r=P.rot;c.width=r%180?im.height:im.width;c.height=r%180?im.width:im.height;const g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(r*Math.PI/180);g.drawImage(im,-im.width/2,-im.height/2);$('pv-i').src=c.toDataURL('image/jpeg',.85)};im.src=P.img}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bp]');if(b){e.stopPropagation();openBP(b.dataset.bp,b.dataset.bpl?b.dataset.bpl.split(',').map(f=>BP.find(x=>x.f===f)):null);return}
+  if(e.target.id==='pv-r'&&PV?.bma){const P=LOC.pages[PV.cur];P.rot=((P.rot||0)+90)%360;try{localStorage.setItem('bprot:'+P.f,P.rot)}catch(_){}const p=BP.find(x=>x.f===P.f);bpPage(p);showPage(PV.cur)}},true);
+function bpBtn(p,list,txt){return `<button class="pbtn" data-bp="${esc(p.f)}"${list?` data-bpl="${esc(list.map(x=>x.f).join(','))}"`:''}>${esc(txt||bpLab(p))}</button>`}
+function bpMG(m){const L2=bpFor(m.t);if(!L2.length)return '';const e=String(m.eb||'').match(/E\+?\d/)?.[0].replace('E','E+').replace('++','+');const mz=/mezz/i.test(m.bez);
+  const best=L2.find(p=>mz&&p.ebene==='Mezzanine')||L2.find(p=>p.ebene===e&&!/_ringe/.test(p.f))||L2.find(p=>p.ebene===e)||L2[0];
+  return `<div class="bact"><span>Originalplan:</span>${bpBtn(best,L2,'Im BMA-Plan öffnen ('+bpLab(best)+')')}</div>`}
+function bpHall(hh){const ts=[...new Set(BM.mg.filter(m=>m.h===hh).map(m=>m.t))].sort();const r=ts.map(t=>{const L2=bpFor(t);return L2.length?`<span class="mut">${esc(t)}:</span>`+L2.map(p=>bpBtn(p,L2,p.ebene+(/_ringe/.test(p.f)?' Ringe':''))).join(''):''}).filter(Boolean);
+  return r.length?`<div class="bact bpl"><span>BMA-Pläne:</span>${r.join('')}</div>`:''}
+function bpBMZ(n){const f=n<=8?'schema_bma0'+n+'.jpg':'schema_bmz'+String(n).padStart(2,'0')+'.jpg',p=BP.find(x=>x.f===f),S=BP.filter(x=>!x.halle);return p?`<div class="bact"><span>Original:</span>${bpBtn(p,S,'Schema '+(n<=8?'BMA 0'+n:'BMZ '+n)+' öffnen')}${n===9||n===10?'<span class="mut">Achtung: Schema 09/10 vermutl. vertauscht zum MGVZ</span>':''}</div>`:''}
+function bpNet(){const p=BP.find(x=>x.f==='schema_vernetzung.jpg');return p?`<div class="bact"><span>Original:</span>${bpBtn(p,BP.filter(x=>!x.halle),'Schema Vernetzung öffnen')}</div>`:''}
+/* ---------- Offline-App (iPhone): Paket-Export und Rückspielen der Änderungen ---------- */
+const OFFV=1;
+function offLoadZip(){return new Promise((res,rej)=>{if(window.JSZip)return res();const s=document.createElement('script');s.src=window.OFFLINE_APP?'lib/jszip.min.js':'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('JSZip nicht ladbar'));document.head.appendChild(s)})}
+function offTs(c,d){return d?((c==='zone'?d.at:d.updated)||0):0}
+function offMerge(c,cur,inc,base){if(!cur)return inc;const newer=offTs(c,inc)>=offTs(c,cur),out=JSON.parse(JSON.stringify(newer?inc:cur)),old=newer?cur:inc;
+  const f=c==='kreise'?'comments':c==='bma'?'log':null;
+  if(f){const key=x=>JSON.stringify([x.at,x.by,x.text||'',x.st||'']),have=new Set((out[f]||[]).map(key));
+    for(const x of old[f]||[])if((x.at||0)>base&&!have.has(key(x)))(out[f]=out[f]||[]).push(x);
+    if(out[f])out[f].sort((a,b)=>(a.at||0)-(b.at||0))}
+  return out}
+async function offExport(){const dl=await claude.use('downloads').catch(()=>null);if(!dl){toast('Speichern ist in dieser Ansicht nicht verfügbar');return}
+  try{await offLoadZip()}catch(e){toast(e.message);return}
+  const files=['data.json','bma.json','gewerke.json','kaiser.json','plan/loc.json','bma-plan/index.json'],imgs=new Set();
+  if(LOC&&LOC.pages)for(const k in LOC.pages){const im=LOC.pages[k].img;if(im&&!String(im).startsWith('data:'))imgs.add(im)}
+  for(const p of BP||[])imgs.add('bma-plan/'+p.f);
+  const all=[...files,...imgs],z=new JSZip();let n=0;
+  try{for(const f of all){const r=await fetch(f);if(!r.ok)throw new Error(f+' ('+r.status+')');z.file(f,await r.blob());if(++n%6===0)toast('Offline-Paket: '+n+' / '+all.length+' Dateien')}}
+  catch(e){toast('Paket unvollständig: '+e.message);return}
+  const at=Date.now();
+  let names={};try{const ids=new Set([UID]);for(const d of Object.values(ST))for(const c of d.comments||[])ids.add(c.by);for(const d of Object.values(BST))for(const l of d.log||[])ids.add(l.by);ids.delete(null);ids.delete(undefined);if(USER)names=await USER.profiles([...ids])}catch(e){}
+  z.file('status.json',JSON.stringify({at,uid:UID,names,kreise:ST,bma:BST,zone:ZO}));
+  z.file('paket.json',JSON.stringify({app:'verteilungsnetz',v:OFFV,at,files:all.length}));
+  toast('Offline-Paket wird gepackt …');
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'}),d=new Date(),p2=x=>String(x).padStart(2,'0');
+  try{await dl.save({filename:'Verteilungsnetz_offline_'+String(d.getFullYear()).slice(2)+p2(d.getMonth()+1)+p2(d.getDate())+'.zip',data:blob});toast('Offline-Paket gespeichert ('+(blob.size/1048576).toFixed(1)+' MB)')}
+  catch(e){toast(e&&e.code==='declined'?'Abgebrochen':'Speichern fehlgeschlagen: '+(e&&e.code||e))}}
+async function offImport(file){if(!DB){toast('Datenbank nicht verfügbar');return}
+  let j;try{j=JSON.parse(await file.text())}catch(e){toast('Datei nicht lesbar');return}
+  if(!j||j.app!=='verteilungsnetz'||!Array.isArray(j.docs)){toast('Keine Änderungsdatei der Offline-App');return}
+  const map={kreise:ST,bma:BST,zone:ZO};let n=0,skip=0;
+  for(const x of j.docs){const m=map[x.c];if(!m||!x.id){skip++;continue}
+    const cur=m[x.id],out=offMerge(x.c,cur,x.data,j.base||0);
+    if(cur&&JSON.stringify(cur)===JSON.stringify(out)){skip++;continue}
+    try{await DB.collection(x.c).doc(x.id).set(out);m[x.id]=out;n++}catch(e){toast('Fehler bei '+x.id+': '+(e&&e.code||e));return}}
+  toast(n+' Änderungen vom iPhone übernommen'+(skip?' · '+skip+' ohne Änderung':''));
+  try{refreshSt();render();if(view==='bma')bRefresh()}catch(e){}}
+if(!window.OFFLINE_APP){
+  $('mpan').insertAdjacentHTML('beforeend','<button id="offx">Offline-Paket fürs iPhone (ZIP)</button><button id="offi">iPhone-Änderungen einlesen …</button><input type="file" id="offf" accept=".json,application/json" hidden>');
+  $('offx').onclick=()=>offExport();$('offi').onclick=()=>$('offf').click();
+  $('offf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)offImport(f)}}
+fetch('bma-plan/index.json').then(r=>r.json()).then(d=>{BP=d;bRefresh()}).catch(()=>{});
+fetch('kaiser.json').then(r=>r.json()).then(d=>{KA=d;if(UV&&view!=='bma'){render();if(sel&&UV[sel]&&$('pv').hidden)showUV(sel);else if(!sel)showOv();else if(String(sel).startsWith('H:'))showHall(sel.slice(2))}}).catch(()=>{});
+fetch('plan/loc.json').then(r=>r.json()).then(d=>{LOC=d;if(sel&&UV?.[sel]&&$('pv').hidden)showUV(sel)}).catch(()=>{LOC={loc:{},pages:{}}});
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;init()}).catch(()=>{$('tree').innerHTML='<div class="empty">Daten konnten nicht geladen werden.</div>'});
+}
+</script>
+</body>
+</html>
