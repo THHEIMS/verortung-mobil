@@ -154,6 +154,13 @@ textarea{resize:vertical;min-height:90px}
 .pv-bar button{height:46px;min-width:50px;border:0;border-radius:10px;background:#374151;color:#fff;font-size:16px;font-weight:600;padding:0 14px;font-family:inherit}
 .pv-bar .danger{background:#7f1d1d}
 .pv-bar span{color:#d1d5db;min-width:60px;text-align:center}
+/* 360°-Ansicht */
+#panoC{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#panoHint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:6px 12px;border-radius:10px;pointer-events:none;white-space:nowrap}
+.pv-bar button.on{background:#f59e0b;color:#000}
+.ph.pano::after,.li .p360::after{content:'360°';position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:5px}
+.li .thw{position:relative;flex:none}
+.pin span u{text-decoration:none;font-size:10px;font-weight:700;background:#fff;color:#111827;border-radius:6px;padding:0 4px;margin-left:4px}
 /* Markierungs-Editor */
 #ed{position:fixed;inset:0;background:#111;z-index:45;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .ed-top,.ed-bot{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;justify-content:center;align-items:center;background:#1f2937}
@@ -325,10 +332,10 @@ textarea{min-height:70px}
 </div>
 
 <div id="pv" class="hide">
-  <div id="pvWrap"><img id="pvImg" alt="" draggable="false"></div>
+  <div id="pvWrap"><img id="pvImg" alt="" draggable="false"><canvas id="panoC" class="hide"></canvas><div id="panoHint" class="hide">Ziehen zum Umsehen · zwei Finger zum Zoomen</div></div>
   <div class="pv-bar">
     <button id="pvPrev">‹</button><span id="pvCnt"></span><button id="pvNext">›</button>
-    <button id="pvEdit">✏️ Markieren</button><button id="pvOrig" class="hide">Original</button>
+    <button id="pvPano" title="Als 360°-Foto anzeigen">360°</button><button id="pvGyro" class="hide">📱 Bewegung</button><button id="pvEdit">✏️ Markieren</button><button id="pvOrig" class="hide">Original</button>
     <button id="pvDel" class="danger">Löschen</button><button id="pvX">Schließen</button>
   </div>
 </div>
@@ -355,7 +362,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='13.12.2026 08:35'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='16.12.2026 07:42'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -739,11 +746,11 @@ function renderPins(){
     const ok=p.status==='erledigt'?' ok':'',sel=p.id===S.sheetId?' sel':'';
     L.push(`<line id="ln-${p.id}" class="${sel.trim()}" x1="${x*V.w}" y1="${y*V.h}" x2="${(x+o.lx)*V.w}" y2="${(y+o.ly)*V.h}"/>`);
     D.push(`<div class="pdot${kcls(p)}${ok}${sel}${d&&dg.k==='drag'?' drag':''}" id="pd-${p.id}" data-id="${p.id}" style="left:${x*100}%;top:${y*100}%"><i></i><b></b></div>`);
-    B.push(`<div class="pin${kcls(p)}${ok}${sel}${d&&dg.k==='ldrag'?' drag':''}" id="pl-${p.id}" data-id="${p.id}" style="left:${(x+o.lx)*100}%;top:${(y+o.ly)*100}%"><span>${p.status==='erledigt'?'✓ ':''}${KAT[p.kat]?`<i>${KATK[p.kat]}</i>`:''}${p.nr}${gwList(p).length?`<small>${gwTxt(p)}</small>`:''}${S.F.titles&&p.title?`<em>${esc(p.title)}</em>`:''}</span></div>`);
+    B.push(`<div class="pin${kcls(p)}${ok}${sel}${d&&dg.k==='ldrag'?' drag':''}" id="pl-${p.id}" data-id="${p.id}" style="left:${(x+o.lx)*100}%;top:${(y+o.ly)*100}%"><span>${p.status==='erledigt'?'✓ ':''}${KAT[p.kat]?`<i>${KATK[p.kat]}</i>`:''}${p.nr}${gwList(p).length?`<small>${gwTxt(p)}</small>`:''}${(p.photos||[]).some(f=>f.pano)?'<u>360°</u>':''}${S.F.titles&&p.title?`<em>${esc(p.title)}</em>`:''}</span></div>`);
   }
   $('#pinLayer').innerHTML=`<svg id="leadSvg" viewBox="0 0 ${V.w} ${V.h}" preserveAspectRatio="none">${L.join('')}</svg>${D.join('')}${B.join('')}`;
   $('#pinList').innerHTML=lp.length?lp.map(p=>{const ph=(p.photos||[])[0];
-    return `<div class="li${p.id===S.sheetId?' sel':''}" data-id="${p.id}"><span class="badge${kcls(p)}${p.status==='erledigt'?' ok':''}">${p.nr}</span><div class="grow"><b>${KAT[p.kat]?`<span class="ktag ${p.kat}">${KAT[p.kat]}</span>`:''}${gwList(p).map(g=>`<span class="gtag">${g}</span>`).join('')}${p.title?esc(p.title):'<i>ohne Titel</i>'}</b><small>${p.status==='erledigt'?'Erledigt':'Offen'} · ${(p.photos||[]).length} Foto(s)</small></div>${ph?`<img src="${blobUrl(ph.th||ph.id)}" loading="lazy" alt="">`:''}</div>`}).join('')
+    return `<div class="li${p.id===S.sheetId?' sel':''}" data-id="${p.id}"><span class="badge${kcls(p)}${p.status==='erledigt'?' ok':''}">${p.nr}</span><div class="grow"><b>${KAT[p.kat]?`<span class="ktag ${p.kat}">${KAT[p.kat]}</span>`:''}${gwList(p).map(g=>`<span class="gtag">${g}</span>`).join('')}${p.title?esc(p.title):'<i>ohne Titel</i>'}</b><small>${p.status==='erledigt'?'Erledigt':'Offen'} · ${(p.photos||[]).length} Foto(s)</small></div>${ph?`<span class="thw"><img src="${blobUrl(ph.th||ph.id)}" loading="lazy" alt="">${(p.photos||[]).some(f=>f.pano)?'<i class="p360"></i>':''}</span>`:''}</div>`}).join('')
     :`<p class="empty">${all.length?'Keine Pins für diesen Filter.':'Noch keine Pins. Im Plan lange drücken oder „+ Pin“ antippen.'}</p>`;
 }
 $('#pinList').onclick=e=>{const li=e.target.closest('.li');if(!li)return;const p=pinById(li.dataset.id);if(!p)return;
@@ -878,7 +885,7 @@ function fillSheet(force){
   const ph=p.photos||[],sig=p.id+'|'+ph.map(f=>f.id).join(',');
   if(force||first||$('#shPh').dataset.sig!==sig){ // nur neu aufbauen, wenn sich die Fotos geändert haben (Dateiauswahl bleibt gültig)
     $('#shPh').dataset.sig=sig;
-    $('#shPh').innerHTML=ph.map((f,i)=>`<div class="ph" data-i="${i}"><img src="${blobUrl(f.th||f.id)}" loading="lazy" alt=""></div>`).join('')+
+    $('#shPh').innerHTML=ph.map((f,i)=>`<div class="ph${f.pano?' pano':''}" data-i="${i}"><img src="${blobUrl(f.th||f.id)}" loading="lazy" alt=""></div>`).join('')+
       (S.as?`<label class="ph add"><big>+</big>Foto<input type="file" class="fi" accept="image/*" multiple></label>`:'');
     const inp=$('#shPh input[type=file]');
     if(inp){const pid=p.id;inp.onchange=()=>{const f=[...inp.files];inp.value='';if(f.length)addPhotos(f,pid)}}
@@ -910,6 +917,7 @@ $('#shDel').onclick=async()=>{const p=pinById(S.sheetId);if(!p)return;
   closeSheet();try{await wq('pins/'+p.id,()=>S.db.doc('pins/'+p.id).delete());await delAssets(photoIds(p))}catch(e){toast('Fehler: '+errMsg(e))}};
 $('#shPh').addEventListener('click',e=>{const d=e.target.closest('.ph[data-i]');if(d)openPv(S.sheetId,+d.dataset.i)});
 
+const isPanoImg=im=>{const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;return w>=1600&&Math.abs(w/h-2)<.04};
 async function addPhotos(files,pinId){
   const id=pinId||S.sheetId;if(!id||!S.as)return;const added=[];
   try{
@@ -917,10 +925,12 @@ async function addPhotos(files,pinId){
       busy(`Foto ${i+1}/${files.length} wird hochgeladen …`);
       const u=URL.createObjectURL(f);let img;
       try{img=await imgFromUrl(u)}finally{}
-      const c1=scaled(img,2400),c2=scaled(img,360);URL.revokeObjectURL(u);
-      const b1=await toBlob(c1,'image/jpeg',.85),b2=await toBlob(c2,'image/jpeg',.75);c1.width=c1.height=c2.width=c2.height=0;
+      // 360°-Panorama (equirektangular, 2:1) in höherer Auflösung behalten; iOS-Grenze für Canvas ≈ 16,7 MP
+      const pano=isPanoImg(img);if(pano)busy(`360°-Foto ${i+1}/${files.length} wird aufbereitet …`);
+      const c1=pano?scaled(img,5760,16.7e6):scaled(img,2400),c2=scaled(img,360);URL.revokeObjectURL(u);
+      const b1=await toBlob(c1,'image/jpeg',pano?.86:.85),b2=await toBlob(c2,'image/jpeg',.75);c1.width=c1.height=c2.width=c2.height=0;
       const a=await upload(b1),b=await upload(b2);
-      added.push({id:a.id,th:b.id,t:f.lastModified||Date.now()});
+      added.push({id:a.id,th:b.id,t:f.lastModified||Date.now(),...(pano?{pano:true}:{})});
     }
   }catch(e){toast('Foto-Upload fehlgeschlagen: '+errMsg(e),4000)}
   finally{
@@ -940,15 +950,15 @@ function pvApply(){if(PZ.s<=1.001){PZ.s=1;PZ.tx=0;PZ.ty=0}else{const r=pvw.getBo
 function pvReset(){PZ.s=1;PZ.tx=PZ.ty=0;pvApply()}
 function pvZoomAt(p,s){s=Math.min(8,Math.max(1,s));const wx=(p.x-PZ.tx)/PZ.s,wy=(p.y-PZ.ty)/PZ.s;PZ.s=s;PZ.tx=p.x-wx*s;PZ.ty=p.y-wy*s;pvApply()}
 const prel=e=>{const r=pvw.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-pvw.addEventListener('pointerdown',e=>{if(e.isPrimary)PP.clear();try{pvw.setPointerCapture(e.pointerId)}catch(_){}PP.set(e.pointerId,prel(e));
+pvw.addEventListener('pointerdown',e=>{if(PANO.on)return panoPtr(e,'down');if(e.isPrimary)PP.clear();try{pvw.setPointerCapture(e.pointerId)}catch(_){}PP.set(e.pointerId,prel(e));
   if(PP.size===1){const p=prel(e);PG={k:'pan',x0:p.x,y0:p.y,tx0:PZ.tx,ty0:PZ.ty,moved:false,t0:Date.now(),z0:PZ.s}}
   else if(PP.size===2){const[a,b]=[...PP.values()];PG={k:'pinch',d0:Math.max(dist(a,b),1),s0:PZ.s,m0:mid(a,b),tx0:PZ.tx,ty0:PZ.ty}}});
-pvw.addEventListener('pointermove',e=>{if(!PP.has(e.pointerId)||!PG)return;PP.set(e.pointerId,prel(e));
+pvw.addEventListener('pointermove',e=>{if(PANO.on)return panoPtr(e,'move');if(!PP.has(e.pointerId)||!PG)return;PP.set(e.pointerId,prel(e));
   if(PG.k==='pan'&&PP.size===1){const p=prel(e),dx=p.x-PG.x0,dy=p.y-PG.y0;if(!PG.moved&&Math.hypot(dx,dy)>8)PG.moved=true;
     if(PG.moved&&PZ.s>1){PZ.tx=PG.tx0+dx;PZ.ty=PG.ty0+dy;pvApply()}}
   else if(PG.k==='pinch'&&PP.size>=2){const[a,b]=[...PP.values()];const s=Math.min(8,Math.max(1,PG.s0*dist(a,b)/PG.d0)),m=mid(a,b);
     const wx=(PG.m0.x-PG.tx0)/PG.s0,wy=(PG.m0.y-PG.ty0)/PG.s0;PZ.s=s;PZ.tx=m.x-wx*s;PZ.ty=m.y-wy*s;pvApply()}});
-function pvEnd(e,cancel){if(!PP.has(e.pointerId))return;PP.delete(e.pointerId);
+function pvEnd(e,cancel){if(PANO.on)return panoPtr(e,cancel?'cancel':'up');if(!PP.has(e.pointerId))return;PP.delete(e.pointerId);
   if(!cancel&&PG&&PG.k==='pan'&&PP.size===0&&S.pv){
     if(!PG.moved&&Date.now()-PG.t0<400){const now=Date.now();if(now-pvLast<320){PZ.s>1.05?pvReset():pvZoomAt(prel(e),2.5);pvLast=0}else pvLast=now}
     else if(PG.moved&&PG.z0<=1.001&&!PG.fromPinch){const dx=prel(e).x-PG.x0;if(Math.abs(dx)>60){S.pv.i+=dx<0?1:-1;renderPv()}}}
@@ -956,15 +966,94 @@ function pvEnd(e,cancel){if(!PP.has(e.pointerId))return;PP.delete(e.pointerId);
   if(PP.size===0)PG=null}
 pvw.addEventListener('pointerup',e=>pvEnd(e,false));pvw.addEventListener('pointercancel',e=>pvEnd(e,true));
 pvw.addEventListener('lostpointercapture',e=>{if(PP.has(e.pointerId))pvEnd(e,true)});
-pvw.addEventListener('wheel',e=>{e.preventDefault();pvZoomAt(prel(e),PZ.s*Math.exp(-e.deltaY*.0015))},{passive:false});
+pvw.addEventListener('wheel',e=>{e.preventDefault();if(PANO.on){PANO.fov=panoClampF(PANO.fov*Math.exp(e.deltaY*.0012));panoDraw();return}pvZoomAt(prel(e),PZ.s*Math.exp(-e.deltaY*.0015))},{passive:false});
 function renderPv(){
   const p=pinById(S.pv.pinId),ph=(p&&p.photos)||[];
   if(!ph.length){closePv();return}
   S.pv.i=Math.min(Math.max(S.pv.i,0),ph.length-1);const f=ph[S.pv.i];
-  const src=blobUrl(f.id);if($('#pvImg').getAttribute('src')!==src){$('#pvImg').src=src;pvReset()}
-  $('#pvCnt').textContent=`${S.pv.i+1} / ${ph.length}`;$('#pvDel').classList.toggle('hide',!S.as);$('#pvEdit').classList.toggle('hide',!S.as);$('#pvOrig').classList.toggle('hide',!S.as||!f.orig);
+  if(f.pano){panoShow(f.id)}else{panoHide();const src=blobUrl(f.id);if($('#pvImg').getAttribute('src')!==src){$('#pvImg').src=src;pvReset()}}
+  $('#pvCnt').textContent=`${S.pv.i+1} / ${ph.length}`;$('#pvDel').classList.toggle('hide',!S.as);$('#pvEdit').classList.toggle('hide',!S.as||!!f.pano);$('#pvOrig').classList.toggle('hide',!S.as||!f.orig);
+  $('#pvPano').classList.toggle('on',!!f.pano);$('#pvPano').classList.toggle('hide',!S.as&&!f.pano);
+  $('#pvGyro').classList.toggle('hide',!f.pano||!OFFLINE||typeof DeviceOrientationEvent==='undefined');$('#pvGyro').classList.toggle('on',PANO.gyro);
 }
-function closePv(){S.pv=null;PP.clear();PG=null;pvReset();$('#pv').classList.add('hide');$('#pvImg').removeAttribute('src')}
+function closePv(){panoHide(true);S.pv=null;PP.clear();PG=null;pvReset();$('#pv').classList.add('hide');$('#pvImg').removeAttribute('src')}
+/* ---------- 360°-Ansicht: equirektangulares Bild per WebGL; Blickrichtung je Pixel im Shader berechnet ---------- */
+const PANO={gl:null,prog:null,tex:null,id:null,on:false,yaw:0,pitch:0,fov:75*Math.PI/180,raf:0,gyro:false,g0:null,loading:false};
+const pcv=$('#panoC'),D2R=Math.PI/180;
+const panoClampF=f=>Math.min(110*D2R,Math.max(25*D2R,f));
+function panoInit(){
+  if(PANO.gl)return true;
+  const gl=pcv.getContext('webgl',{antialias:false,alpha:false})||pcv.getContext('experimental-webgl');if(!gl)return false;
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  const vs='attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}';
+  const fs=`precision highp float;uniform sampler2D tex;uniform vec2 res;uniform float yaw,pitch,fov;varying vec2 v;
+    void main(){float t=tan(fov*.5);vec3 d=normalize(vec3(v.x*t*res.x/res.y,v.y*t,-1.));
+      float cp=cos(pitch),sp=sin(pitch);d=vec3(d.x,d.y*cp-d.z*sp,d.y*sp+d.z*cp);
+      float cy=cos(yaw),sy=sin(yaw);d=vec3(d.x*cy+d.z*sy,d.y,-d.x*sy+d.z*cy);
+      float lon=atan(d.x,-d.z),lat=asin(clamp(d.y,-1.,1.));
+      gl_FragColor=texture2D(tex,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`;
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  PANO.gl=gl;PANO.prog=pr;PANO.u={res:gl.getUniformLocation(pr,'res'),yaw:gl.getUniformLocation(pr,'yaw'),pitch:gl.getUniformLocation(pr,'pitch'),fov:gl.getUniformLocation(pr,'fov')};
+  pcv.addEventListener('webglcontextlost',e=>{e.preventDefault();PANO.gl=null;PANO.tex=null;PANO.id=null});
+  return true}
+async function panoShow(id){
+  PANO.on=true;pvi.classList.add('hide');pcv.classList.remove('hide');
+  let ok=false;try{ok=panoInit()}catch(e){console.warn(e)}
+  if(!ok){PANO.on=false;pcv.classList.add('hide');pvi.classList.remove('hide');const src=blobUrl(id);if(pvi.getAttribute('src')!==src)pvi.src=src;toast('360°-Ansicht auf diesem Gerät nicht möglich – Foto wird flach angezeigt',4000);return}
+  panoResize();
+  if(PANO.id!==id&&!PANO.loading){PANO.loading=true;busy('360°-Foto wird geladen …');
+    try{const im=await getImg(id),gl=PANO.gl,mx=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096;
+      let src=im;if((im.naturalWidth||im.width)>mx){src=scaled(im,mx)}
+      if(!PANO.tex)PANO.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,PANO.tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);if(src!==im)src.width=src.height=0;
+      PANO.id=id;PANO.yaw=0;PANO.pitch=0;PANO.fov=75*D2R;
+      $('#panoHint').classList.remove('hide');clearTimeout(PANO.ht);PANO.ht=setTimeout(()=>$('#panoHint').classList.add('hide'),3500);
+    }catch(e){toast('360°-Foto nicht ladbar: '+errMsg(e),5000)}finally{PANO.loading=false;idle()}}
+  panoDraw()}
+function panoHide(free){
+  if(PANO.on){PANO.on=false;pcv.classList.add('hide');pvi.classList.remove('hide');$('#panoHint').classList.add('hide')}
+  panoGyro(false);
+  if(free&&PANO.gl&&PANO.tex){PANO.gl.deleteTexture(PANO.tex);PANO.tex=null;PANO.id=null}}
+function panoResize(){const r=pvw.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);pcv.width=Math.max(1,Math.round(r.width*d));pcv.height=Math.max(1,Math.round(r.height*d))}
+function panoDraw(){if(PANO.raf||!PANO.gl)return;PANO.raf=requestAnimationFrame(()=>{PANO.raf=0;const gl=PANO.gl;if(!gl||!PANO.tex)return;
+  gl.viewport(0,0,pcv.width,pcv.height);gl.uniform2f(PANO.u.res,pcv.width,pcv.height);gl.uniform1f(PANO.u.yaw,PANO.yaw);gl.uniform1f(PANO.u.pitch,PANO.pitch);gl.uniform1f(PANO.u.fov,PANO.fov);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)})}
+window.addEventListener('resize',()=>{if(PANO.on){panoResize();panoDraw()}});
+let PNG=null,pnLast=0;
+function panoPtr(e,type){
+  const q=prel(e);
+  if(type==='down'){if(e.isPrimary)PP.clear();try{pvw.setPointerCapture(e.pointerId)}catch(_){}PP.set(e.pointerId,q);
+    if(PP.size===1)PNG={k:'look',x0:q.x,y0:q.y,yaw0:PANO.yaw,p0:PANO.pitch,t0:Date.now(),moved:false};
+    else if(PP.size===2){const[a,b]=[...PP.values()];PNG={k:'pinch',d0:Math.max(dist(a,b),1),f0:PANO.fov}}
+    if(PANO.gyro)panoGyro(false);return}
+  if(type==='move'){if(!PP.has(e.pointerId)||!PNG)return;PP.set(e.pointerId,q);const h=pvw.getBoundingClientRect().height||1;
+    if(PNG.k==='look'&&PP.size===1){const dx=q.x-PNG.x0,dy=q.y-PNG.y0;if(Math.hypot(dx,dy)>6)PNG.moved=true;const k=PANO.fov/h;
+      PANO.yaw=PNG.yaw0+dx*k;PANO.pitch=Math.max(-88*D2R,Math.min(88*D2R,PNG.p0+dy*k));panoDraw()}
+    else if(PNG.k==='pinch'&&PP.size>=2){const[a,b]=[...PP.values()];PANO.fov=panoClampF(PNG.f0*PNG.d0/Math.max(dist(a,b),1));panoDraw()}
+    return}
+  if(!PP.has(e.pointerId))return;PP.delete(e.pointerId);
+  if(type==='up'&&PNG&&PNG.k==='look'&&!PNG.moved&&PP.size===0&&Date.now()-PNG.t0<400){const now=Date.now();
+    if(now-pnLast<320){PANO.fov=PANO.fov<55*D2R?75*D2R:40*D2R;panoDraw();pnLast=0}else pnLast=now}
+  if(PP.size===1&&PNG&&PNG.k==='pinch'){const[a]=[...PP.values()];PNG={k:'look',x0:a.x,y0:a.y,yaw0:PANO.yaw,p0:PANO.pitch,t0:0,moved:true}}
+  if(PP.size===0)PNG=null}
+// Bewegungssteuerung (nur Offline-App; claude.ai erlaubt keinen Zugriff auf Bewegungssensoren)
+function onOri(e){if(e.alpha==null)return;const a=e.alpha*D2R,b=e.beta*D2R;
+  if(!PANO.g0)PANO.g0={a,yaw:PANO.yaw};let da=a-PANO.g0.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+  PANO.yaw=PANO.g0.yaw+da;PANO.pitch=Math.max(-88*D2R,Math.min(88*D2R,b-Math.PI/2));panoDraw()}
+async function panoGyro(on){
+  if(!on){if(PANO.gyro){window.removeEventListener('deviceorientation',onOri);PANO.gyro=false;PANO.g0=null;$('#pvGyro').classList.remove('on')}return}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){toast('Bewegungssensor nicht freigegeben');return}}
+    PANO.g0=null;window.addEventListener('deviceorientation',onOri);PANO.gyro=true;$('#pvGyro').classList.add('on');toast('Handy schwenken zum Umsehen; Tippen und Ziehen beendet die Bewegungssteuerung',3500)}
+  catch(e){toast('Bewegungssteuerung nicht möglich: '+errMsg(e))}}
+$('#pvGyro').onclick=()=>panoGyro(!PANO.gyro);
+$('#pvPano').onclick=async()=>{const {pinId,i}=S.pv,p=pinById(pinId),f=p&&p.photos[i];if(!f||!S.as)return;
+  if(!f.pano&&f.orig){toast('Markiertes Foto: erst „Original“ wiederherstellen');return}
+  await wq('pins/'+pinId,()=>{const q=pinById(pinId);return S.db.doc('pins/'+pinId).update({photos:(q.photos||[]).map(x=>x.id===f.id?{...x,pano:!f.pano}:x),updated:Date.now()})});renderPv()};
 $('#pvX').onclick=closePv;
 $('#pvPrev').onclick=()=>{S.pv.i--;renderPv()};$('#pvNext').onclick=()=>{S.pv.i++;renderPv()};
 $('#pvDel').onclick=async()=>{
@@ -1218,7 +1307,7 @@ async function exportPdf(mode){
         if(cap<=0){doc.addPage('a4','portrait');head(title+'   (Fortsetzung)',stTx(p));yp=27;cap=L.capN}
         const f=ph[k];
         try{const im=await getImg(f.id),pc=scaled(im,1400);const img={d:pc.toDataURL('image/jpeg',.8),ar:pc.width/pc.height};pc.width=pc.height=0;
-          box(img,M+(k%2?CELLW+6:0),yp,CELLW,PHH,`Foto ${k+1}  -  ${fmtDT(f.t)}`)}catch(e){}
+          box(img,M+(k%2?CELLW+6:0),yp,CELLW,PHH,`${f.pano?'360°-Foto':'Foto'} ${k+1}  -  ${fmtDT(f.t)}`)}catch(e){}
         k++;cap--;if(k%2===0)yp+=PHROW;
       }
     }
