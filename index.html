@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:45'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:50'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -1493,7 +1493,7 @@ async function exportPdf(mode,F,plId,ret){
       const yInfo=27+2*4.8+(nl?5+nl*4.5:0)+3;const yPhotos=yInfo+PROWH+8;
       const rows1=Math.max(0,Math.floor((BOT-yPhotos+6)/PHROW)),cap1=rows1*2,capN=Math.floor((BOT-27+6)/PHROW)*2,n=(p.photos||[]).length;
       const pages=1+(n>cap1?Math.ceil((n-cap1)/capN):0);return{nl,yInfo,yPhotos,cap1,capN,pages}});
-    const ROWH=6.5,hasNone=pins.some(p=>!KAT[p.kat]),ySum=Math.max(44+6.5*(4+(desc?1:0))+4,78),tocStart=ySum+(5+(hasNone?1:0))*ROWH+14,cap0=Math.floor((BOT-tocStart)/ROWH)-1,capC=Math.floor((BOT-30)/ROWH)-1,rowsT=pins.length+1;
+    const ROWH=6.5,hasNone=pins.some(p=>!KAT[p.kat]),ySum=Math.max(44+6.5*(4+(desc?1:0))+4,78),nKT=[...Object.keys(KAT),'none'].filter(k=>pins.some(p=>(KAT[p.kat]?p.kat:'none')===k)).length,tocStart=ySum+(1+nKT)*ROWH+14,cap0=Math.floor((BOT-tocStart)/ROWH)-1,capC=Math.floor((BOT-30)/ROWH)-1,rowsT=pins.length+1;
     const coverPages=1+(rowsT>cap0?Math.ceil((rowsT-cap0)/capC):0),ovPage=coverPages+1;
     let pg=ovPage+1;const startPg=lay.map(l=>{const s=pg;pg+=l.pages;return s});
     // --- 2) Deckblatt ---
@@ -1511,7 +1511,7 @@ async function exportPdf(mode,F,plId,ret){
       doc.text(doc.splitTextToSize(pdfTxt(String(vals[i])),w-(tx-x)-1.5)[0]||'',tx,yy+4.4);if(lk)doc.setTextColor(0);x+=w});
       if(dot.link)doc.link(M,yy,cs.reduce((a,c)=>a+c[1],0),ROWH,{pageNumber:dot.link})};
     tHead(y,cols);y+=ROWH;
-    for(const k of [...Object.keys(KAT),'none']){const ps=pins.filter(p=>(KAT[p.kat]?p.kat:'none')===k);if(!ps.length&&k==='none')continue;
+    for(const k of [...Object.keys(KAT),'none']){const ps=pins.filter(p=>(KAT[p.kat]?p.kat:'none')===k);if(!ps.length)continue; // nur vorhandene Typen
       tRow(y,cols,[k==='none'?'ohne Typ':KAT[k],ps.length,ps.filter(p=>p.status!=='erledigt').length,ps.filter(p=>p.status==='erledigt').length],{col:0,c:KCOL[k]});y+=ROWH}
     // Inhaltsverzeichnis
     doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Inhalt',M,tocStart-3);
