@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:35'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:45'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -1507,7 +1507,9 @@ async function exportPdf(mode,F,plId,ret){
       for(const[t,w]of cs){doc.setFillColor(...BL);doc.rect(x,yy,w,ROWH,'FD');doc.setTextColor(255);doc.text(t,x+2,yy+4.4);x+=w}doc.setTextColor(0);doc.setFont('helvetica','normal')};
     const tRow=(yy,cs,vals,dot)=>{let x=M;doc.setDrawColor(0);doc.setFontSize(9);cs.forEach(([t,w],i)=>{doc.rect(x,yy,w,ROWH,'S');let tx=x+2;
       if(i===dot.col&&dot.c){doc.setFillColor(...hexRgb(dot.c));doc.rect(x+2,yy+1.8,3,3,'F');tx+=5}
-      doc.text(doc.splitTextToSize(pdfTxt(String(vals[i])),w-(tx-x)-1.5)[0]||'',tx,yy+4.4);x+=w})};
+      const lk=dot.link&&i===cs.length-1;if(lk)doc.setTextColor(37,99,235);
+      doc.text(doc.splitTextToSize(pdfTxt(String(vals[i])),w-(tx-x)-1.5)[0]||'',tx,yy+4.4);if(lk)doc.setTextColor(0);x+=w});
+      if(dot.link)doc.link(M,yy,cs.reduce((a,c)=>a+c[1],0),ROWH,{pageNumber:dot.link})};
     tHead(y,cols);y+=ROWH;
     for(const k of [...Object.keys(KAT),'none']){const ps=pins.filter(p=>(KAT[p.kat]?p.kat:'none')===k);if(!ps.length&&k==='none')continue;
       tRow(y,cols,[k==='none'?'ohne Typ':KAT[k],ps.length,ps.filter(p=>p.status!=='erledigt').length,ps.filter(p=>p.status==='erledigt').length],{col:0,c:KCOL[k]});y+=ROWH}
@@ -1517,7 +1519,7 @@ async function exportPdf(mode,F,plId,ret){
     let ty=tocStart;tHead(ty,tc);ty+=ROWH;let rowsLeft=cap0;
     const tocRows=[{v:['','Übersichtsplan','','Plan mit allen Pins','',ovPage]},...pins.map((p,i)=>({v:[p.nr,KAT[p.kat]||'–',gwTxt(p)||'–',p.title||'–',stTx(p),startPg[i]],c:kcol(p)}))];
     for(const r of tocRows){if(rowsLeft<=0){doc.addPage('a4','portrait');ty=20;tHead(ty,tc);ty+=ROWH;rowsLeft=capC}
-      tRow(ty,tc,r.v,{col:1,c:r.c});ty+=ROWH;rowsLeft--}
+      tRow(ty,tc,r.v,{col:1,c:r.c,link:r.v[5]});ty+=ROWH;rowsLeft--}
     // --- 3) Übersichtsplan (quer) ---
     doc.addPage('a4','landscape');
     doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Übersichtsplan',12,12);doc.setFont('helvetica','normal');doc.setFontSize(9);
@@ -1563,7 +1565,10 @@ async function exportPdf(mode,F,plId,ret){
     small.width=small.height=0;
     const n=doc.getNumberOfPages();
     for(let i=1;i<=n;i++){doc.setPage(i);const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
-      doc.setFontSize(8);doc.setTextColor(110);doc.text(`Seite ${i} / ${n}`,W-12,H-6,{align:'right'});doc.text(pdfTxt(`${pr.name} - ${planTx}`),12,H-6);doc.setTextColor(0)}
+      doc.setFontSize(8);doc.setTextColor(110);doc.text(`Seite ${i} / ${n}`,W-12,H-6,{align:'right'});doc.text(doc.splitTextToSize(pdfTxt(`${pr.name} - ${planTx}`),W/2-30)[0],12,H-6);
+      if(i>1){doc.setTextColor(37,99,235);doc.text('Zum Inhalt',W/2,H-6,{align:'center'});const tw=doc.getTextWidth('Zum Inhalt');doc.link(W/2-tw/2-1,H-9,tw+2,4.5,{pageNumber:1})}doc.setTextColor(0)}
+    try{doc.outline.add(null,'Inhalt',{pageNumber:1});doc.outline.add(null,'Übersichtsplan',{pageNumber:ovPage});
+      pins.forEach((p,i)=>doc.outline.add(null,pdfTxt(`${p.nr}  ${KAT[p.kat]||''}${p.title?'  '+p.title:''}`),{pageNumber:startPg[i]}))}catch(e){}
     const blob=doc.output('blob');if(ret)return{blob};idle();
     await save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}${onlyOpen?'_offen':''}_${stamp()}.pdf`,blob);
   }catch(e){if(ret)throw e;idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
