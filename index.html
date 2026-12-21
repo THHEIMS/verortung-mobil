@@ -74,6 +74,8 @@ main{flex:1;position:relative;overflow:hidden}
 .pin span small{font-size:11px;font-weight:700;margin-left:4px;letter-spacing:.3px}
 .gtag{display:inline-block;font-size:11px;font-weight:700;background:#e0e7ff;color:#1e3a8a;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
 #shGw{margin-bottom:0}
+#shGst{margin-top:6px}#shGst .gsr{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--bd)}#shGst .gsr:last-child{border-bottom:0}#shGst .gsr b{flex:1;font-size:13px}#shGst .seg{flex:0 0 170px}#shGst .seg button{height:28px;font-size:12px}#shGst .seg button[data-v=erledigt].on{background:#16a34a;color:#fff}
+.gtag.ok{background:#dcfce7;color:#166534}
 .pin span i{font-style:normal;font-size:11px;font-weight:700;margin-right:3px;opacity:.95}
 .ktag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px;background:#fee2e2;color:#991b1b}
 .ktag.doku{background:#dbeafe;color:#1e40af}.ktag.frage{background:#fef3c7;color:#92400e}.ktag.schnitt{background:#ede9fe;color:#5b21b6}
@@ -344,6 +346,7 @@ textarea{min-height:70px}
     <div id="shPh" class="phgrid"></div>
     <div class="lbl" id="shGwL">Gewerk</div>
     <div class="chips" id="shGw"></div>
+    <div id="shGst" class="hide"><div class="lbl">Status je Gewerk</div><div id="shGstL"></div></div>
     <label class="lbl" for="shTitle">Titel</label>
     <input type="text" id="shTitle" placeholder="z. B. Brandschutzklappe defekt" autocomplete="off">
     <label class="lbl" for="shNote">Beschreibung</label>
@@ -388,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 13:55'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:30'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -400,7 +403,13 @@ const DEF_GEW=['BMA','EMA','SPR','ELT','MSR','BOS','KAE','SAN','HZG','IT','INTRA
 const DEF_KAT=[{k:'mangel',l:'Mangel',s:'M',c:'#dc2626'},{k:'doku',l:'Dokumentation',s:'D',c:'#2563eb'},{k:'frage',l:'Frage',s:'F',c:'#d97706'},{k:'schnitt',l:'Schnittstelle',s:'S',c:'#7c3aed',multi:true}];
 const GEW=[...DEF_GEW];
 const gwList=p=>Array.isArray(p.gewerke)?p.gewerke.filter(Boolean):(p.gewerk?[p.gewerk]:[]);
-const gwTxt=p=>gwList(p).join('/');
+const gwTxt=p=>gwList(p).map(g=>gwMulti(p)&&gwSt(p,g)==='erledigt'?g+'✓':g).join('/');
+/* Status je Gewerk (p.gst = {Gewerk:'offen'|'erledigt'}); Gesamtstatus = erledigt, wenn alle Gewerke erledigt */
+const gwMulti=p=>gwList(p).length>1;
+const gwSt=(p,g)=>{const v=(p.gst||{})[g];return v==='erledigt'||v==='offen'?v:(p.status==='erledigt'?'erledigt':'offen')};
+const gwDone=p=>gwList(p).filter(g=>gwSt(p,g)==='erledigt').length;
+const stTxt=p=>p.status==='erledigt'?'Erledigt':gwMulti(p)&&gwDone(p)?`Offen (${gwDone(p)}/${gwList(p).length} erl.)`:'Offen';
+const gwStTxt=p=>gwMulti(p)?gwList(p).map(g=>`${g}: ${gwSt(p,g)==='erledigt'?'erledigt':'offen'}`).join(', '):gwList(p).join(', ');
 const KAT={},KATK={},KCOL={none:'#475569'},KMULTI=new Set();
 const katMulti=k=>KMULTI.has(k);
 const firstKat=()=>Object.keys(KAT)[0]||'';
@@ -826,7 +835,7 @@ const planPins=()=>S.pins.filter(p=>p.planId===S.planId).sort((a,b)=>(a.nr||0)-(
 const ST={offen:'Offen',erledigt:'Erledigt'};
 const stVals=p=>[p.status==='erledigt'?'erledigt':'offen'],katVals=p=>[KAT[p.kat]?p.kat:'ohne'],gwVals=p=>{const l=gwList(p);return l.length?l:['ohne']};
 const inSet=(set,vals)=>!set.size||vals.some(v=>set.has(v));
-const fOk=p=>inSet(S.F.st,stVals(p))&&inSet(S.F.kat,katVals(p))&&inSet(S.F.gw,gwVals(p));
+const fOk=p=>inSet(S.F.kat,katVals(p))&&(S.F.st.size&&S.F.gw.size&&gwMulti(p)?gwList(p).some(g=>S.F.gw.has(g)&&S.F.st.has(gwSt(p,g))):inSet(S.F.st,stVals(p))&&inSet(S.F.gw,gwVals(p)));
 const fCount=()=>S.F.st.size+S.F.kat.size+S.F.gw.size;
 const fActive=()=>fCount()+(S.F.hide?1:0);
 const listPins=()=>planPins().filter(fOk);
@@ -881,7 +890,7 @@ function renderPins(){
   }
   $('#pinLayer').innerHTML=`<svg id="leadSvg" viewBox="0 0 ${V.w} ${V.h}" preserveAspectRatio="none">${L.join('')}</svg>${D.join('')}${B.join('')}`;
   $('#pinList').innerHTML=lp.length?lp.map(p=>{const ph=(p.photos||[])[0];
-    return `<div class="li${p.id===S.sheetId?' sel':''}" data-id="${p.id}"><span class="badge${kcls(p)}${p.status==='erledigt'?' ok':''}">${p.nr}</span><div class="grow"><b>${KAT[p.kat]?`<span class="ktag ${p.kat}">${KAT[p.kat]}</span>`:''}${gwList(p).map(g=>`<span class="gtag">${g}</span>`).join('')}${p.title?esc(p.title):'<i>ohne Titel</i>'}</b><small>${p.status==='erledigt'?'Erledigt':'Offen'} · ${(p.photos||[]).length} Foto(s)</small></div>${ph?`<span class="thw"><img src="${blobUrl(ph.th||ph.id)}" loading="lazy" alt="">${(p.photos||[]).some(f=>f.pano)?'<i class="p360"></i>':''}</span>`:''}</div>`}).join('')
+    return `<div class="li${p.id===S.sheetId?' sel':''}" data-id="${p.id}"><span class="badge${kcls(p)}${p.status==='erledigt'?' ok':''}">${p.nr}</span><div class="grow"><b>${KAT[p.kat]?`<span class="ktag ${p.kat}">${KAT[p.kat]}</span>`:''}${gwList(p).map(g=>`<span class="gtag${gwMulti(p)&&gwSt(p,g)==='erledigt'?' ok':''}">${g}${gwMulti(p)&&gwSt(p,g)==='erledigt'?' ✓':''}</span>`).join('')}${p.title?esc(p.title):'<i>ohne Titel</i>'}</b><small>${stTxt(p)} · ${(p.photos||[]).length} Foto(s)</small></div>${ph?`<span class="thw"><img src="${blobUrl(ph.th||ph.id)}" loading="lazy" alt="">${(p.photos||[]).some(f=>f.pano)?'<i class="p360"></i>':''}</span>`:''}</div>`}).join('')
     :`<p class="empty">${all.length?'Keine Pins für diesen Filter.':'Noch keine Pins. Im Plan lange drücken oder „+ Pin“ antippen.'}</p>`;
 }
 $('#pinList').onclick=e=>{const li=e.target.closest('.li');if(!li)return;const p=pinById(li.dataset.id);if(!p)return;
@@ -1008,6 +1017,7 @@ function fillSheet(force){
   document.querySelectorAll('#shSt button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='erledigt')===(p.status==='erledigt')));
   document.querySelectorAll('#shKat button').forEach(b=>b.classList.toggle('on',b.dataset.v===p.kat));
   const gl=gwList(p);$('#shGwL').textContent=katMulti(p.kat)?'Gewerke (Mehrfachauswahl)':'Gewerk';
+  renderGst(p);
   $('#shGw').innerHTML=GEW.map(g=>`<button type="button" class="chip${gl.includes(g)?' on':''}" data-v="${g}">${g}</button>`).join('');
   const ti=$('#shTitle'),no=$('#shNote');
   if((first||force)||(document.activeElement!==ti&&!tmr.title))ti.value=p.title||'';
@@ -1032,10 +1042,21 @@ $('#shGw').onclick=e=>{const b=e.target.closest('.chip');const p=pinById(S.sheet
   if(katMulti(p.kat))arr=cur.includes(v)?cur.filter(x=>x!==v):GEW.filter(x=>cur.includes(x)||x===v); // Mehrfachauswahl, Reihenfolge wie Liste
   else arr=cur.length===1&&cur[0]===v?[]:[v];
   if(arr.length===1)ls.set('vo_gew',arr[0]);
-  document.querySelectorAll('#shGw .chip').forEach(x=>x.classList.toggle('on',arr.includes(x.dataset.v)));updPin(p.id,{gewerke:arr,gewerk:arr[0]||''})};
+  document.querySelectorAll('#shGw .chip').forEach(x=>x.classList.toggle('on',arr.includes(x.dataset.v)));
+  const gst={};arr.forEach(g=>gst[g]=cur.includes(g)?gwSt(p,g):(arr.length>1?'offen':(p.status==='erledigt'?'erledigt':'offen')));
+  const upd={gewerke:arr,gewerk:arr[0]||'',gst};if(arr.length>1)upd.status=Object.values(gst).every(v=>v==='erledigt')?'erledigt':'offen';
+  updPin(p.id,upd)};
 $('#shCam').onchange=()=>{const inp=$('#shCam'),f=[...inp.files],id=S.sheetId;inp.value='';if(f.length&&id)addPhotos(f,id)};
 $('#shX').onclick=closeSheet;$('#sheetBg').onclick=closeSheet;
-$('#shSt').onclick=e=>{const b=e.target.closest('button');if(!b||!S.sheetId)return;updPin(S.sheetId,{status:b.dataset.v})};
+$('#shSt').onclick=e=>{const b=e.target.closest('button');const p=pinById(S.sheetId);if(!b||!p)return;const v=b.dataset.v,gst={};gwList(p).forEach(g=>gst[g]=v);updPin(p.id,{status:v,gst})};
+function renderGst(p){const gl=gwList(p),m=gl.length>1;$('#shGst').classList.toggle('hide',!m);if(!m){$('#shGstL').innerHTML='';return}
+  $('#shGstL').innerHTML=gl.map(g=>{const st=gwSt(p,g);return `<div class="gsr" data-g="${esc(g)}"><b>${esc(g)}</b><div class="seg"><button data-v="offen"${st==='offen'?' class="on"':''}>Offen</button><button data-v="erledigt"${st==='erledigt'?' class="on"':''}>Erledigt</button></div></div>`}).join('')}
+$('#shGstL').onclick=e=>{const b=e.target.closest('button'),r=e.target.closest('.gsr');const p=pinById(S.sheetId);if(!b||!r||!p)return;
+  const gst={};gwList(p).forEach(g=>gst[g]=gwSt(p,g));gst[r.dataset.g]=b.dataset.v;
+  const status=Object.values(gst).every(v=>v==='erledigt')?'erledigt':'offen';
+  r.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+  if(status!==p.status&&status==='erledigt')toast('Alle Gewerke erledigt – Pin erledigt');
+  updPin(p.id,{gst,status})};
 function edit(field,el){el.addEventListener('input',()=>{const id=S.sheetId;clearTimeout(tmr[field]);
   tmr[field]=setTimeout(()=>{tmr[field]=null;if(id)updPin(id,{[field]:el.value})},700);tmr[field+'Id']=id});
   el.addEventListener('blur',flushEdits)}
@@ -1361,7 +1382,7 @@ function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.g
 function exportCsv(mode){
   const pl=curPlan(),pr=curProj(),desc=mode==='filter'?fDesc():'';
   const rows=[['Nr','Kategorie','Gewerk','Titel','Status','Beschreibung','Projekt','Gruppe','Plan','X (%)','Y (%)','Fotos','Erstellt','Geändert']];
-  (mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwList(p).join(', '),p.title||'',p.status==='erledigt'?'Erledigt':'Offen',p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
+  (mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}_${stamp()}.csv`,csv);
 }
@@ -1412,7 +1433,7 @@ async function exportPdf(mode){
   try{
     const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),allPins=planPins();
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
-    const BL=[43,48,112],M=12,CW=186,BOT=283,planTx=(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name,stTx=p=>p.status==='erledigt'?'Erledigt':'Offen';
+    const BL=[43,48,112],M=12,CW=186,BOT=283,planTx=(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name,stTx=stTxt;
     const head=(txt,right)=>{doc.setFillColor(...BL);doc.rect(M,12,CW,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(10.5);
       doc.text(doc.splitTextToSize(pdfTxt(txt),CW-32)[0],M+2,17.6);if(right)doc.text(right,M+CW-2,17.6,{align:'right'});doc.setTextColor(0);doc.setFont('helvetica','normal')};
     const stripe=p=>{doc.setFillColor(...hexRgb(kcol(p)));doc.rect(M,20,CW,2.6,'F')};
@@ -1467,7 +1488,7 @@ async function exportPdf(mode){
       busy(`Bericht: Pin ${i+1}/${pins.length} …`);const L=lay[i],title=`Nr. ${p.nr}${KAT[p.kat]?'   '+KAT[p.kat]:''}${gwList(p).length?'   ['+gwTxt(p)+']':''}${p.title?'   '+p.title:''}`;
       doc.addPage('a4','portrait');head(title,stTx(p));
       doc.setFontSize(9);let yy=27;
-      doc.text(pdfTxt(`Typ: ${KAT[p.kat]||'–'}     Gewerk: ${gwList(p).join(', ')||'–'}     Status: ${stTx(p)}`),M,yy);yy+=4.8;
+      doc.text(pdfTxt(`Typ: ${KAT[p.kat]||'–'}     Gewerk: ${gwStTxt(p)||'–'}     Status: ${stTx(p)}`),M,yy);yy+=4.8;
       doc.text(pdfTxt(`Plan: ${planTx}     Erstellt: ${fmtDT(p.created)}     Geändert: ${fmtDT(p.updated)}`),M,yy);yy+=4.8;
       if(L.nl){yy+=1;doc.setFont('helvetica','bold');doc.text('Beschreibung:',M,yy);doc.setFont('helvetica','normal');yy+=4.5;doc.setFontSize(9.5);
         for(const l of doc.splitTextToSize(pdfTxt(p.note),CW)){doc.text(l,M,yy);yy+=4.5}}
