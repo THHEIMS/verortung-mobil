@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:50'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:55'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -1525,7 +1525,7 @@ async function exportPdf(mode,F,plId,ret){
     doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Übersichtsplan',12,12);doc.setFont('helvetica','normal');doc.setFontSize(9);
     doc.text(pdfTxt('Projekt: '+pr.name),12,18);doc.text(pdfTxt('Plan: '+planTx),12,22.5);doc.text('Stand: '+fmtD(Date.now()),285,12,{align:'right'});
     doc.text(`Pins: ${pins.length}${onlyOpen?' (nur offene)':''}`,285,18,{align:'right'});
-    {let lxp=105;doc.setFontSize(8);for(const k of Object.keys(KAT)){doc.setFillColor(...hexRgb(KCOL[k]));doc.roundedRect(lxp,15.6,3,3,.6,.6,'F');doc.text(KATK[k]+' = '+KAT[k],lxp+4,18);lxp+=doc.getTextWidth(KATK[k]+' = '+KAT[k])+9}
+    {let lxp=105;doc.setFontSize(8);for(const k of Object.keys(KAT).filter(k=>pins.some(p=>p.kat===k))){doc.setFillColor(...hexRgb(KCOL[k]));doc.roundedRect(lxp,15.6,3,3,.6,.6,'F');doc.text(KATK[k]+' = '+KAT[k],lxp+4,18);lxp+=doc.getTextWidth(KATK[k]+' = '+KAT[k])+9}
      doc.setDrawColor(80);doc.roundedRect(lxp,15.6,3,3,.6,.6,'S');doc.text('weiß mit Haken = erledigt',lxp+4,18);doc.setFontSize(9)}
     if(desc)doc.text(pdfTxt('Filter: '+desc),285,22.5,{align:'right'});
     {const c=scaled(P0,3400),cx=c.getContext('2d'),r=Math.max(10,c.width/120);
