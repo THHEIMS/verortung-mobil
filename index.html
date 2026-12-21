@@ -5,12 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Verortung mobil</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#1D4ED8">
-<meta name="apple-mobile-web-app-title" content="Verortung">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!--@PWAHEAD-->
 <style>
 :root{--kM:#dc2626;--kD:#2563eb;--kF:#d97706;--kS:#7c3aed;--kN:#475569;--p:#1D4ED8;--tx:#111827;--mu:#6b7280;--bd:#d1d5db;--red:#dc2626;--grn:#16a34a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -248,13 +243,29 @@ textarea{min-height:70px}
 .sh-h .seg button{height:32px}.cam{min-height:34px}
 .ph.add{font-size:12px}.ph.add big{font-size:22px}
 @media (max-width:899px){#sheet{max-height:62%}}
+/* Einstellungen */
+.sec h2{font-size:13px;margin:20px 0 4px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.srow{display:flex;align-items:center;gap:8px;min-height:48px;border-bottom:1px solid #e5e7eb;padding:2px 2px 2px 4px;cursor:pointer}
+.srow:active{background:#e5e7eb}
+.srow .sw{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px #9ca3af}
+.srow .grow b{font-weight:600}
+.srow .ib{min-width:38px;height:38px;font-size:17px}
+.srow .ib:disabled{opacity:.25}
+.sadd{margin-top:8px}
+.colp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+.colp button{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #9ca3af;padding:0;cursor:pointer}
+.colp button.on{box-shadow:0 0 0 3px var(--tx)}
+.colp input[type=color]{width:44px;height:36px;border:1px solid var(--bd);border-radius:8px;padding:2px;background:#fff}
+.mchk{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:15px}.mchk input{width:22px;height:22px}
 </style>
+<style id="katCss"></style>
 </head>
 <body>
 <header>
   <button class="hb" id="hBack">‹ Zurück</button>
   <h1 id="hTitle">Verortung</h1>
   <button class="hb" id="hExport">Export</button>
+  <button class="hb" id="hSet" aria-label="Einstellungen" title="Einstellungen" style="font-size:22px">⚙</button>
 </header>
 <main>
   <!-- Projekte -->
@@ -265,6 +276,16 @@ textarea{min-height:70px}
         <button class="btn hide off-only" id="expAll">Alles exportieren</button></div>
       <div id="projList"><p class="empty">Lade Daten …</p></div>
       <p class="note" id="homeNote">Pläne (PDF/Bild) hochladen, Pins setzen, Fotos verorten. Daten werden online gespeichert und sind auf iPad und iPhone gleich.</p>
+    </div>
+  </section>
+  <!-- Einstellungen -->
+  <section id="settings" class="view">
+    <div class="wrap">
+      <p class="note" id="setInfo" style="margin-top:4px"></p>
+      <div class="sec"><h2>Typen</h2><div id="setKat"></div><button class="btn sadd" id="addKat">+ Typ</button></div>
+      <div class="sec"><h2>Gewerke</h2><div id="setGew"></div><button class="btn sadd" id="addGew">+ Gewerk</button></div>
+      <div class="sec"><h2>Sonstiges</h2><div class="bar"><button class="btn" id="setToStd">Als Standard für alle übernehmen</button><button class="btn danger" id="setReset">Standardwerte wiederherstellen</button></div>
+        <p class="note">Typen antippen zum Bearbeiten (Name, Kürzel, Farbe, Mehrfach-Gewerk). Gewerk umbenennen ändert auch die bestehenden Pins im jeweiligen Gültigkeitsbereich.</p></div>
     </div>
   </section>
   <!-- Pläne eines Projekts -->
@@ -318,7 +339,7 @@ textarea{min-height:70px}
     <button class="ib" id="shX">✕</button>
   </div>
   <div class="sh-b">
-    <div class="seg" id="shKat"><button data-v="mangel">Mangel</button><button data-v="doku">Dokumentation</button><button data-v="frage">Frage</button><button data-v="schnitt">Schnittstelle</button></div>
+    <div class="seg" id="shKat"></div>
     <div class="lbl" id="shPhL">Fotos</div>
     <div id="shPh" class="phgrid"></div>
     <div class="lbl" id="shGwL">Gewerk</div>
@@ -367,18 +388,26 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='16.12.2026 10:14'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 13:55'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
 const JSPDF=OFFLINE?'lib/jspdf.umd.min.js':CDN+'jspdf/2.5.1/jspdf.umd.min.js';
 const JSZIP=OFFLINE?'lib/jszip.min.js':CDN+'jszip/3.10.1/jszip.min.js';
 const MAXPX=12e6, MAXSIDE=6000;
-const GEW=['BMA','EMA','SPR','ELT','MSR','BOS','KAE','SAN','HZG','IT','INTRA'];
+/* Gewerke und Typen: Standardwerte, überschreibbar über Einstellungen (settings/cfg, gilt für alle Projekte) */
+const DEF_GEW=['BMA','EMA','SPR','ELT','MSR','BOS','KAE','SAN','HZG','IT','INTRA'];
+const DEF_KAT=[{k:'mangel',l:'Mangel',s:'M',c:'#dc2626'},{k:'doku',l:'Dokumentation',s:'D',c:'#2563eb'},{k:'frage',l:'Frage',s:'F',c:'#d97706'},{k:'schnitt',l:'Schnittstelle',s:'S',c:'#7c3aed',multi:true}];
+const GEW=[...DEF_GEW];
 const gwList=p=>Array.isArray(p.gewerke)?p.gewerke.filter(Boolean):(p.gewerk?[p.gewerk]:[]);
 const gwTxt=p=>gwList(p).join('/');
-const KAT={mangel:'Mangel',doku:'Dokumentation',frage:'Frage',schnitt:'Schnittstelle'},KATK={mangel:'M',doku:'D',frage:'F',schnitt:'S'};
-const KCOL={mangel:'#dc2626',doku:'#2563eb',frage:'#d97706',schnitt:'#7c3aed',none:'#475569'};
+const KAT={},KATK={},KCOL={none:'#475569'},KMULTI=new Set();
+const katMulti=k=>KMULTI.has(k);
+const firstKat=()=>Object.keys(KAT)[0]||'';
+const clean=(v,n)=>String(v??'').replace(/[<>&"'`]/g,'').trim().slice(0,n);
+function setKats(list){for(const o of [KAT,KATK])for(const k of Object.keys(o))delete o[k];for(const k of Object.keys(KCOL))if(k!=='none')delete KCOL[k];KMULTI.clear();
+  for(const t of list){KAT[t.k]=t.l;KATK[t.k]=t.s;KCOL[t.k]=t.c;if(t.multi)KMULTI.add(t.k)}}
+setKats(DEF_KAT);
 const kcol=p=>KCOL[KAT[p.kat]?p.kat:'none'];
 const kcls=p=>' k-'+(KAT[p.kat]?p.kat:'none');
 
@@ -392,7 +421,7 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 
 function loadF(){let o={};try{o=JSON.parse(localStorage.getItem('vo_filter')||'{}')}catch(e){}
   return{st:new Set(o.st||[]),kat:new Set(o.kat||[]),gw:new Set(o.gw||[]),hide:!!o.hide,titles:!!o.titles}}
-const S={db:null,as:null,dl:null,projects:[],plans:[],pins:[],pid:null,planId:null,unsubPl:null,unsubPi:null,
+const S={gcfg:sanCfg({}),db:null,as:null,dl:null,projects:[],plans:[],pins:[],pid:null,planId:null,unsubPl:null,unsubPi:null,
   F:loadF(),sheetId:null,sheetSeen:false,view:'home',loaded:false,resume:true,pv:null};
 
 /* ---------- UI-Helfer ---------- */
@@ -465,16 +494,113 @@ const curProj=()=>S.projects.find(p=>p.id===S.pid);
 const curPlan=()=>S.plans.find(p=>p.id===S.planId);
 const pinById=id=>S.pins.find(p=>p.id===id);
 function show(v){
-  S.view=v;['home','project','plan'].forEach(k=>$('#'+k).classList.toggle('on',k===v));renderHeader();
+  S.view=v;['home','project','plan','settings'].forEach(k=>$('#'+k).classList.toggle('on',k===v));renderHeader();
 }
 function renderHeader(){
-  const v=S.view;$('#hBack').classList.toggle('hide',v==='home');$('#hExport').classList.toggle('hide',v!=='plan');
-  const pl=curPlan();$('#hTitle').textContent=v==='home'?'Verortung':v==='project'?(curProj()?.name||'Projekt'):(pl?(grpOf(pl)?grpOf(pl)+' · ':'')+pl.name:'Plan');
+  const v=S.view;$('#hBack').classList.toggle('hide',v==='home');$('#hExport').classList.toggle('hide',v!=='plan');$('#hSet').classList.toggle('hide',(v!=='home'&&v!=='project')||!S.db);
+  const pl=curPlan();$('#hTitle').textContent=v==='home'?'Verortung':v==='settings'?(S.pid?'Einstellungen · '+(curProj()?.name||'Projekt'):'Einstellungen (Standard)'):v==='project'?(curProj()?.name||'Projekt'):(pl?(grpOf(pl)?grpOf(pl)+' · ':'')+pl.name:'Plan');
 }
 $('#hBack').onclick=()=>{
+  if(S.view==='settings'){if(S.pid){show('project');renderProject()}else{show('home');renderHome()}return}
   if(S.view==='plan'){closeSheet();setMode(null);S.planId=null;ls.set('vo_plan',null);show('project');renderProject()}
-  else if(S.view==='project'){if(S.unsubPl)S.unsubPl();if(S.unsubPi)S.unsubPi();S.unsubPl=S.unsubPi=null;S.pid=null;S.plans=[];S.pins=[];ls.set('vo_proj',null);show('home');renderHome()}
+  else if(S.view==='project'){if(S.unsubPl)S.unsubPl();if(S.unsubPi)S.unsubPi();S.unsubPl=S.unsubPi=null;S.pid=null;S.plans=[];S.pins=[];ls.set('vo_proj',null);refreshCfg();show('home');renderHome()}
 };
+
+/* ---------- Einstellungen: Gewerke und Typen ---------- */
+const PAL=['#dc2626','#ea580c','#d97706','#16a34a','#0891b2','#2563eb','#7c3aed','#db2777','#475569','#000000'];
+function sanCfg(d){
+  const gew=[...new Set((Array.isArray(d&&d.gew)?d.gew:[]).map(g=>clean(g,12)).filter(Boolean))];
+  const seen=new Set(),kat=[];
+  for(const t of (Array.isArray(d&&d.kat)?d.kat:[])){const k=String(t&&t.k||'');if(!/^[a-z][a-z0-9]{0,20}$/i.test(k)||seen.has(k))continue;seen.add(k);
+    kat.push({k,l:clean(t.l,30)||k,s:clean(t.s,3),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#475569',multi:!!t.multi})}
+  return{gew:gew.length?gew:[...DEF_GEW],kat:kat.length?kat:DEF_KAT.map(t=>({...t,multi:!!t.multi}))}}
+const curCfg=()=>({gew:[...GEW],kat:Object.keys(KAT).map(k=>({k,l:KAT[k],s:KATK[k]||'',c:KCOL[k],multi:KMULTI.has(k)}))});
+function katCss(){let c='';for(const k of Object.keys(KAT)){const v=KCOL[k];c+=`.k-${k}{--kc:${v}}.ktag.${k}{background:${v}22;color:${v}}#shKat button[data-v="${k}"].on{background:${v};color:#fff}`}$('#katCss').textContent=c}
+function renderKatSeg(){const ks=Object.keys(KAT),el=$('#shKat');el.innerHTML=ks.map(k=>`<button data-v="${k}">${KAT[k]}</button>`).join('');el.style.flexWrap=ks.length>4?'wrap':''}
+function applyCfg(d){const c=sanCfg(d);GEW.splice(0,GEW.length,...c.gew);setKats(c.kat);katCss();renderKatSeg();
+  if(S.view==='plan')renderPins();if(S.sheetId)fillSheet();if(S.view==='settings')renderSettings();if(!$('#fpanel').classList.contains('hide'))renderFilter()}
+/* Gültigkeit: Standard (settings/cfg) für alle Projekte; ein Projekt kann eigene Einstellungen haben (projects/<id>.cfg) */
+const hasCfg=p=>!!(p&&p.cfg&&Array.isArray(p.cfg.kat));
+const effCfg=()=>{const p=S.pid&&curProj();return hasCfg(p)?p.cfg:S.gcfg};
+function refreshCfg(){applyCfg(effCfg())}
+function saveCfg(){const c=curCfg(),pid=S.pid;applyCfg(c);
+  if(pid)return wq('projects/'+pid,()=>S.db.doc('projects/'+pid).update({cfg:c,updated:Date.now()}));
+  S.gcfg=c;return wq('settings/cfg',()=>S.db.doc('settings/cfg').set({...c,updated:Date.now()}))}
+function loadCfg(){try{S.db.collection('settings').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='cfg');if(d){S.gcfg=sanCfg(d.data());refreshCfg()}},e=>console.warn('Einstellungen',e))}catch(e){console.warn(e)}}
+async function allPinsDb(){ // Pins im aktuellen Gültigkeitsbereich: Projekt oder alle Projekte ohne eigene Einstellungen
+  if(S.pid)return S.pins.slice();
+  busy('Pins werden geprüft …');
+  try{const own=new Set(S.projects.filter(hasCfg).map(p=>p.id));return (await S.db.collection('pins').get()).docs.map(d=>({id:d.id,...d.data()})).filter(p=>!own.has(p.projectId))}finally{idle()}}
+function renderSettings(){
+  const pr=S.pid&&curProj(),own=hasCfg(pr),nOwn=S.projects.filter(hasCfg).length;
+  $('#setInfo').innerHTML=pr?(own?`<b>Projekt „${esc(pr.name)}“: eigene Einstellungen.</b> Änderungen am Standard wirken hier nicht.`:`<b>Projekt „${esc(pr.name)}“ verwendet den Standard.</b> Eine Änderung hier gilt nur für dieses Projekt.`)
+    :`<b>Standard für alle Projekte.</b> Gilt für jedes Projekt ohne eigene Anpassung${nOwn?` (${nOwn} Projekt(e) mit eigenen Einstellungen sind nicht betroffen)`:''}. Projekt öffnen → ⚙ für projektbezogene Anpassung.`;
+  $('#setReset').textContent=pr?'Auf Standard zurücksetzen':'Standardwerte wiederherstellen';$('#setReset').classList.toggle('hide',!!pr&&!own);
+  $('#setToStd').classList.toggle('hide',!pr||!own);
+  const ks=Object.keys(KAT),arr=(i,n)=>`<button class="ib" data-up="${i}"${i?'':' disabled'}>↑</button><button class="ib" data-dn="${i}"${i<n-1?'':' disabled'}>↓</button>`;
+  $('#setKat').innerHTML=ks.map((k,i)=>`<div class="srow" data-k="${k}"><span class="sw" style="background:${KCOL[k]}"></span><div class="grow"><b>${KAT[k]}</b><small>Kürzel ${KATK[k]||'–'}${KMULTI.has(k)?' · mehrere Gewerke':''}</small></div>${arr(i,ks.length)}</div>`).join('');
+  $('#setGew').innerHTML=GEW.map((g,i)=>`<div class="srow" data-g="${i}"><div class="grow"><b>${g}</b></div>${arr(i,GEW.length)}</div>`).join('');
+}
+function moveArr(a,i,d){const j=i+d;if(j<0||j>=a.length)return false;[a[i],a[j]]=[a[j],a[i]];return true}
+$('#hSet').onclick=()=>{show('settings');renderSettings()};
+$('#setKat').onclick=e=>{const ks=curCfg().kat,u=e.target.closest('[data-up],[data-dn]');
+  if(u){e.stopPropagation();const i=+(u.dataset.up??u.dataset.dn);if(moveArr(ks,i,u.dataset.up!=null?-1:1)){setKats(ks);saveCfg()}return}
+  const r=e.target.closest('.srow');if(r)katDialog(r.dataset.k)};
+$('#setGew').onclick=e=>{const u=e.target.closest('[data-up],[data-dn]');
+  if(u){e.stopPropagation();const i=+(u.dataset.up??u.dataset.dn);if(moveArr(GEW,i,u.dataset.up!=null?-1:1))saveCfg();return}
+  const r=e.target.closest('.srow');if(r)gewMenu(+r.dataset.g)};
+$('#addKat').onclick=()=>katDialog(null);
+$('#addGew').onclick=async()=>{const n=clean(await ask('Neues Gewerk (Kürzel, z. B. LÜF)',''),12);if(!n)return;
+  if(GEW.includes(n)){toast('Gewerk gibt es schon');return}GEW.push(n);saveCfg()};
+$('#setReset').onclick=async()=>{
+  if(S.pid){const pid=S.pid;if(!await confirmBox('Auf Standard zurücksetzen','Eigene Einstellungen dieses Projekts verwerfen und wieder den Standard verwenden? Bestehende Pins bleiben unverändert.','Zurücksetzen'))return;
+    const p=curProj();if(p)p.cfg=null;refreshCfg();renderSettings();wq('projects/'+pid,()=>S.db.doc('projects/'+pid).update({cfg:null,updated:Date.now()}));return}
+  if(!await confirmBox('Standardwerte','Standard auf die ursprünglichen Gewerke und Typen zurücksetzen? Bestehende Pins bleiben unverändert.','Zurücksetzen'))return;
+  GEW.splice(0,GEW.length,...DEF_GEW);setKats(DEF_KAT);saveCfg()};
+$('#setToStd').onclick=async()=>{if(!S.pid)return;
+  if(!await confirmBox('Als Standard übernehmen','Gewerke und Typen dieses Projekts als Standard für alle Projekte ohne eigene Einstellungen übernehmen?','Übernehmen'))return;
+  const c=curCfg();S.gcfg=c;wq('settings/cfg',()=>S.db.doc('settings/cfg').set({...c,updated:Date.now()}));toast('Als Standard übernommen')};
+async function katDialog(k){
+  const isNew=!k,t=isNew?{l:'',s:'',c:PAL[Object.keys(KAT).length%PAL.length],multi:false}:{l:KAT[k],s:KATK[k]||'',c:KCOL[k],multi:KMULTI.has(k)};
+  const html=`<label class="lbl" for="mIn">Name</label><input type="text" id="mIn" value="${esc(t.l)}" placeholder="z. B. Restarbeit" autocomplete="off">
+    <label class="lbl" for="mShort">Kürzel (max. 3 Zeichen, erscheint am Pin)</label><input type="text" id="mShort" value="${esc(t.s)}" maxlength="3" autocomplete="off">
+    <div class="lbl">Farbe</div><div class="colp" id="mCols">${PAL.map(c=>`<button type="button" data-c="${c}" style="background:${c}"${c===t.c?' class="on"':''}></button>`).join('')}<input type="color" id="mCol" value="${t.c}"></div>
+    <label class="mchk"><input type="checkbox" id="mMulti"${t.multi?' checked':''}> Mehrere Gewerke je Pin (wie Schnittstelle)</label>`;
+  const btns=isNew?[{l:'Abbrechen',v:null},{l:'Anlegen',v:'save',c:'pri'}]:[{l:'Speichern',v:'save',c:'pri'},{l:'Typ löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}];
+  const pr=modal(isNew?'Neuer Typ':'Typ bearbeiten',html,btns,isNew);
+  $('#mCols').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#mCol').value=b.dataset.c;document.querySelectorAll('#mCols button').forEach(x=>x.classList.toggle('on',x===b))};
+  $('#mCol').oninput=()=>document.querySelectorAll('#mCols button').forEach(x=>x.classList.toggle('on',x.dataset.c===$('#mCol').value));
+  let a=await pr;if(a===true)a='save';
+  if(a==='del')return delKat(k);
+  if(a!=='save')return;
+  const l=clean($('#mIn').value,30);if(!l){toast('Name fehlt');return}
+  const s=clean($('#mShort').value,3)||l.slice(0,1).toUpperCase(),c=/^#[0-9a-f]{6}$/i.test($('#mCol').value)?$('#mCol').value:t.c,multi=$('#mMulti').checked;
+  const ks=curCfg().kat;
+  if(isNew)ks.push({k:'t'+Date.now().toString(36),l,s,c,multi});else{const o=ks.find(x=>x.k===k);Object.assign(o,{l,s,c,multi})}
+  setKats(ks);await saveCfg();
+}
+async function delKat(k){
+  if(Object.keys(KAT).length<=1){toast('Mindestens ein Typ muss bleiben');return}
+  const n=(await allPinsDb()).filter(p=>p.kat===k).length;
+  if(!await confirmBox('Typ löschen',`Typ „${KAT[k]}“ löschen?${n?` ${n} Pin(s) haben diesen Typ und stehen danach unter „ohne Typ“.`:''}`))return;
+  setKats(curCfg().kat.filter(x=>x.k!==k));saveCfg();
+}
+async function gewMenu(i){
+  const g=GEW[i];if(g==null)return;
+  const a=await modal(g,'',[{l:'Umbenennen',v:'ren'},{l:'Gewerk löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}]);
+  if(a==='ren'){
+    const n=clean(await ask('Gewerk umbenennen',g),12);if(!n||n===g)return;if(GEW.includes(n)){toast('Gewerk gibt es schon');return}
+    const pins=(await allPinsDb()).filter(p=>gwList(p).includes(g));
+    GEW[i]=n;await saveCfg();
+    for(const p of pins){const arr=[...new Set(gwList(p).map(x=>x===g?n:x))];await updPin(p.id,{gewerke:arr,gewerk:arr[0]||''})}
+    if(pins.length)toast(`${pins.length} Pin(s) angepasst`);
+  }
+  if(a==='del'){
+    const n=(await allPinsDb()).filter(p=>gwList(p).includes(g)).length;
+    if(!await confirmBox('Gewerk löschen',`Gewerk „${g}“ aus der Auswahl entfernen?${n?` ${n} Pin(s) behalten die Angabe „${g}“.`:''}`))return;
+    GEW.splice(i,1);saveCfg();
+  }
+}
 
 /* ---------- Projekte ---------- */
 function renderHome(){
@@ -513,7 +639,7 @@ const photoIds=p=>(p.photos||[]).flatMap(fAssets);
 
 function openProject(id){
   if(S.unsubPl)S.unsubPl();if(S.unsubPi)S.unsubPi();
-  S.pid=id;S.plans=[];S.pins=[];S.plLoaded=false;ls.set('vo_proj',id);
+  S.pid=id;S.plans=[];S.pins=[];S.plLoaded=false;ls.set('vo_proj',id);refreshCfg();
   $('#planGrid').innerHTML='<p class="empty">Lade Pläne …</p>';
   show('project');
   S.unsubPl=S.db.collection('plans').where('projectId','==',id).onSnapshot(s=>{
@@ -848,7 +974,7 @@ function tap(p,pinId){
   if(pinId){openSheet(pinId);return}
   const now=Date.now();if(now-lastTap<320){zoomAt(p,2);lastTap=0}else lastTap=now;
 }
-function defKat(){const fk=[...S.F.kat].filter(k=>KAT[k]);if(fk.length===1)return fk[0];const k=ls.get('vo_kat');return KAT[k]?k:'mangel'}
+function defKat(){const fk=[...S.F.kat].filter(k=>KAT[k]);if(fk.length===1)return fk[0];const k=ls.get('vo_kat');return KAT[k]?k:firstKat()}
 function defGew(){const fg=[...S.F.gw].filter(g=>GEW.includes(g));if(fg.length===1)return fg[0];const g=ls.get('vo_gew');return GEW.includes(g)?g:''}
 async function createPin(x,y){
   const nr=planPins().reduce((m,p)=>Math.max(m,p.nr||0),0)+1,now=Date.now();
@@ -881,7 +1007,7 @@ function fillSheet(force){
   $('#shNr').textContent=p.nr;$('#shNr').className='badge'+kcls(p)+(p.status==='erledigt'?' ok':'');
   document.querySelectorAll('#shSt button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='erledigt')===(p.status==='erledigt')));
   document.querySelectorAll('#shKat button').forEach(b=>b.classList.toggle('on',b.dataset.v===p.kat));
-  const gl=gwList(p);$('#shGwL').textContent=p.kat==='schnitt'?'Gewerke (Mehrfachauswahl)':'Gewerk';
+  const gl=gwList(p);$('#shGwL').textContent=katMulti(p.kat)?'Gewerke (Mehrfachauswahl)':'Gewerk';
   $('#shGw').innerHTML=GEW.map(g=>`<button type="button" class="chip${gl.includes(g)?' on':''}" data-v="${g}">${g}</button>`).join('');
   const ti=$('#shTitle'),no=$('#shNote');
   if((first||force)||(document.activeElement!==ti&&!tmr.title))ti.value=p.title||'';
@@ -899,11 +1025,11 @@ function fillSheet(force){
 }
 $('#shKat').onclick=e=>{const b=e.target.closest('button');const p=pinById(S.sheetId);if(!b||!p)return;const k=b.dataset.v;ls.set('vo_kat',k);
   document.querySelectorAll('#shKat button').forEach(x=>x.classList.toggle('on',x===b));
-  const gl=gwList(p),upd={kat:k};if(k!=='schnitt'&&gl.length>1){upd.gewerke=[gl[0]];upd.gewerk=gl[0];toast(`Nur ein Gewerk möglich – ${gl[0]} behalten`)}
-  updPin(p.id,upd);$('#shGwL').textContent=k==='schnitt'?'Gewerke (Mehrfachauswahl)':'Gewerk'};
+  const gl=gwList(p),upd={kat:k};if(!katMulti(k)&&gl.length>1){upd.gewerke=[gl[0]];upd.gewerk=gl[0];toast(`Nur ein Gewerk möglich – ${gl[0]} behalten`)}
+  updPin(p.id,upd);$('#shGwL').textContent=katMulti(k)?'Gewerke (Mehrfachauswahl)':'Gewerk'};
 $('#shGw').onclick=e=>{const b=e.target.closest('.chip');const p=pinById(S.sheetId);if(!b||!p)return;
   const v=b.dataset.v,cur=gwList(p);let arr;
-  if(p.kat==='schnitt')arr=cur.includes(v)?cur.filter(x=>x!==v):GEW.filter(x=>cur.includes(x)||x===v); // Mehrfachauswahl, Reihenfolge wie Liste
+  if(katMulti(p.kat))arr=cur.includes(v)?cur.filter(x=>x!==v):GEW.filter(x=>cur.includes(x)||x===v); // Mehrfachauswahl, Reihenfolge wie Liste
   else arr=cur.length===1&&cur[0]===v?[]:[v];
   if(arr.length===1)ls.set('vo_gew',arr[0]);
   document.querySelectorAll('#shGw .chip').forEach(x=>x.classList.toggle('on',arr.includes(x.dataset.v)));updPin(p.id,{gewerke:arr,gewerk:arr[0]||''})};
@@ -1077,7 +1203,7 @@ function hsRender(){const c=PANO.on&&curPano();const L=$('#panoHs');if(!c){L.inn
     return `<div class="hs${kcls({kat:h.kat})}" data-id="${h.id}" style="left:${s.x.toFixed(1)}px;top:${s.y.toFixed(1)}px"><i></i><b data-id="${h.id}"></b><span data-id="${h.id}">${i+1}${h.txt?' '+esc(h.txt):''}</span></div>`}).join('')}
 function updPhoto(pinId,fid,fn){return wq('pins/'+pinId,()=>{const q=pinById(pinId);return S.db.doc('pins/'+pinId).update({photos:(q.photos||[]).map(x=>x.id===fid?fn(x):x),updated:Date.now()})})}
 async function hsDialog(h,title,isNew){
-  let sel=KAT[h.kat]?h.kat:(KAT[ls.get('vo_hskat')]?ls.get('vo_hskat'):'mangel');
+  let sel=KAT[h.kat]?h.kat:(KAT[ls.get('vo_hskat')]?ls.get('vo_hskat'):firstKat());
   const html=`<input type="text" id="mIn" value="${esc(h.txt||'')}" placeholder="Bezeichnung, z. B. Leitung undicht" autocomplete="off">
     <div class="chips" id="hsK" style="margin-top:10px">${Object.keys(KAT).map(k=>`<button type="button" class="chip${k===sel?' on':''}" data-v="${k}"><i class="cdot" style="background:${KCOL[k]}"></i>${KAT[k]}</button>`).join('')}</div>`;
   const pr=modal(title,html,isNew?[{l:'Abbrechen',v:null},{l:'Speichern',v:'save',c:'pri'}]:[{l:'Speichern',v:'save',c:'pri'},{l:'Verschieben',v:'move'},{l:'Löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}],isNew);
@@ -1384,6 +1510,7 @@ async function exportZip(pids){
       for(const d of (await S.db.collection('plans').where('projectId','==',pid).get()).docs){const x=d.data();out.plans.push({id:d.id,...x});[x.assetId,x.thumbId].forEach(i=>i&&ids.add(i))}
       for(const d of (await S.db.collection('pins').where('projectId','==',pid).get()).docs){const x=d.data();out.pins.push({id:d.id,...x});(x.photos||[]).forEach(f=>fAssets(f).forEach(i=>ids.add(i)))}
     }
+    try{const sc=await S.db.doc('settings/cfg').get();if(sc.exists)out.settings=sc.data()}catch(e){}
     zip.file('daten.json',JSON.stringify(out));
     let i=0,miss=0;
     for(const id of ids){busy(`Export: Datei ${++i} / ${ids.size} …`);
@@ -1409,6 +1536,7 @@ async function importZip(file){
     for(const [col,arr] of [['projects',j.projects],['plans',j.plans],['pins',j.pins]])for(const d of arr||[]){
       const {id,...data}=d;const path=col+'/'+id,ex=MEM.get(path);
       if(!ex){await LocalDB.doc(path).set(data);n.neu++}else if(t(data)>t(ex)){await LocalDB.doc(path).set(data);n.akt++}else n.gleich++}
+    if(j.settings&&Array.isArray(j.settings.kat)){const ex=MEM.get('settings/cfg');if(!ex||t(j.settings)>t(ex)){await LocalDB.doc('settings/cfg').set(j.settings);S.gcfg=sanCfg(j.settings);refreshCfg()}}
     idle();
     await modal('Import abgeschlossen',`<p>${(j.projects||[]).length} Projekt(e), ${(j.plans||[]).length} Pläne, ${(j.pins||[]).length} Pins<br>neu: ${n.neu} · aktualisiert: ${n.akt} · unverändert: ${n.gleich}<br>Dateien neu: ${nb}</p>`,[{l:'OK',v:1,c:'pri'}]);
     showUsage();
@@ -1483,9 +1611,9 @@ async function showUsage(){if(!OFFLINE)return;try{const e=await navigator.storag
     try{await idbOpen();for(const [k,v] of await idbAll('docs'))MEM.set(k,v)}
     catch(e){$('#projList').innerHTML=`<p class="empty">Lokaler Speicher nicht verfügbar: ${esc(errMsg(e))}</p>`;return}
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-    S.db=LocalDB;S.as=LocalAssets;S.dl=LocalDL;showUsage();
+    S.db=LocalDB;S.as=LocalAssets;S.dl=LocalDL;showUsage();loadCfg();renderHeader();
     LocalDB.collection('projects').onSnapshot(s=>{
-      S.projects=s.docs.map(d=>({id:d.id,...d.data()}));const first=!S.loaded;S.loaded=true;renderHome();renderHeader();
+      S.projects=s.docs.map(d=>({id:d.id,...d.data()}));const first=!S.loaded;S.loaded=true;refreshCfg();renderHome();renderHeader();
       if(first){const lp=ls.get('vo_proj');if(lp&&S.projects.some(p=>p.id===lp))openProject(lp);else S.resume=false}});
     return;
   }
@@ -1495,15 +1623,16 @@ async function showUsage(){if(!OFFLINE)return;try{const e=await navigator.storag
   S.db=db;S.as=as;S.dl=dl;
   if(!db){$('#projList').innerHTML='<p class="empty">Speicher nicht verfügbar – bitte angemeldet über claude.ai öffnen.</p>';$('#newProj').classList.add('hide');return}
   if(!as)toast('Hochladen ist in dieser Ansicht nicht möglich (nur lesen).',4000);
+  loadCfg();renderHeader();
   const lt=setTimeout(()=>{if(!S.loaded)$('#projList').innerHTML='<p class="empty">Daten noch nicht erreichbar – Internetverbindung prüfen.</p>'},10000);
   db.collection('projects').onSnapshot(s=>{
-    S.projects=s.docs.map(d=>({id:d.id,...d.data()}));
+    S.projects=s.docs.map(d=>({id:d.id,...d.data()}));refreshCfg();
     if(!s.metadata.fromCache)clearTimeout(lt);
     const first=!S.loaded;S.loaded=true;renderHome();renderHeader();
     if(first){const lp=ls.get('vo_proj');if(lp&&S.projects.some(p=>p.id===lp))openProject(lp);else S.resume=false}
   },e=>{clearTimeout(lt);$('#projList').innerHTML=`<p class="empty">Fehler beim Laden: ${esc(errMsg(e))}</p>`});
 })();
-renderHeader();
+katCss();renderKatSeg();renderHeader();
 </script>
 </body>
 </html>
