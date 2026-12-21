@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:55'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 15:05'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -1438,15 +1438,16 @@ function exportCsv(mode,F,plIds,gname){
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath()}
 function pdfOff(p,W,H){return p.lx!=null&&p.ly!=null?{lx:p.lx,ly:p.ly}:{lx:.03,ly:-.03*W/H}}
-function drawPin(c,X,Y,LX,LY,r,p){ // Punkt, Leitlinie, Beschriftung
+function drawPin(c,X,Y,LX,LY,r,p,numOnly){ // Punkt, Leitlinie, Beschriftung (numOnly: nur Nummer, Übersichtsplan)
   const col=kcol(p),done=p.status==='erledigt';
   c.strokeStyle='#111827';c.lineWidth=Math.max(1.5,r*.1);c.beginPath();c.moveTo(X,Y);c.lineTo(LX,LY);c.stroke();
   c.beginPath();c.arc(X,Y,r*.36,0,Math.PI*2);c.fillStyle=done?'#fff':col;c.fill();c.lineWidth=Math.max(1.5,r*.12);c.strokeStyle=done?col:'#fff';c.stroke();
   c.lineWidth=Math.max(1,r*.05);c.strokeStyle='#111827';c.beginPath();c.arc(X,Y,r*.36+Math.max(1.5,r*.12)/2,0,Math.PI*2);c.stroke();
-  let txt=(done?'✓ ':'')+[KATK[p.kat],String(p.nr),gwTxt(p)].filter(Boolean).join(' ');if(S.F.titles&&p.title)txt+='  '+(p.title.length>28?p.title.slice(0,27)+'…':p.title);
+  let txt=numOnly?(done?'✓ ':'')+p.nr:(done?'✓ ':'')+[KATK[p.kat],String(p.nr),gwTxt(p)].filter(Boolean).join(' ');if(!numOnly&&S.F.titles&&p.title)txt+='  '+(p.title.length>28?p.title.slice(0,27)+'…':p.title);
   c.font=`bold ${Math.round(r*.9)}px Arial`;const h=r*1.55,w=c.measureText(txt).width+r*.9;
   rr(c,LX-w/2,LY-h/2,w,h,h/2);c.fillStyle=done?'#fff':col;c.fill();c.lineWidth=Math.max(1.5,r*.1);c.strokeStyle=done?col:'#fff';c.stroke();
   c.fillStyle=done?col:'#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,LX,LY+r*.04);
+  return{x:LX-w/2,y:LY-h/2,w,h};
 }
 function marker(x,cx,cy,r,p){
   x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle=p.status==='erledigt'?'#16a34a':'#dc2626';x.fill();
@@ -1529,9 +1530,12 @@ async function exportPdf(mode,F,plId,ret){
      doc.setDrawColor(80);doc.roundedRect(lxp,15.6,3,3,.6,.6,'S');doc.text('weiß mit Haken = erledigt',lxp+4,18);doc.setFontSize(9)}
     if(desc)doc.text(pdfTxt('Filter: '+desc),285,22.5,{align:'right'});
     {const c=scaled(P0,3400),cx=c.getContext('2d'),r=Math.max(10,c.width/120);
-     pins.forEach(p=>{const o=pdfOff(p,c.width,c.height);drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,r,p)});
+     const R=r*1.6,lk=pins.map(p=>{const o=pdfOff(p,c.width,c.height);return{b:drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,R,p,true),X:p.x*c.width,Y:p.y*c.height}});
      const aw=273,ah=172,ar=c.width/c.height;let iw=aw,ih=aw/ar;if(ih>ah){ih=ah;iw=ah*ar}
-     doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',12+(aw-iw)/2,27,iw,ih);c.width=c.height=0}
+     const ox=12+(aw-iw)/2,oy=27,k=iw/c.width;
+     doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',ox,oy,iw,ih);c.width=c.height=0;
+     // Nummern und Punkte verlinken auf die Pin-Seite
+     lk.forEach((o,i)=>{try{doc.link(ox+o.b.x*k,oy+o.b.y*k,o.b.w*k,o.b.h*k,{pageNumber:startPg[i]});const d=R*.6*k;doc.link(ox+o.X*k-d,oy+o.Y*k-d,2*d,2*d,{pageNumber:startPg[i]})}catch(e){}})}
     // --- 4) Je Pin eine Seite ---
     const small=scaled(P0,1400);
     const box=(img,x0,y0,w,h,cap)=>{const iw=Math.min(w,h*img.ar),ih=iw/img.ar;doc.addImage(img.d,'JPEG',x0+(w-iw)/2,y0+(h-ih)/2,iw,ih);
