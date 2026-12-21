@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:30'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:20'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -835,13 +835,14 @@ const planPins=()=>S.pins.filter(p=>p.planId===S.planId).sort((a,b)=>(a.nr||0)-(
 const ST={offen:'Offen',erledigt:'Erledigt'};
 const stVals=p=>[p.status==='erledigt'?'erledigt':'offen'],katVals=p=>[KAT[p.kat]?p.kat:'ohne'],gwVals=p=>{const l=gwList(p);return l.length?l:['ohne']};
 const inSet=(set,vals)=>!set.size||vals.some(v=>set.has(v));
-const fOk=p=>inSet(S.F.kat,katVals(p))&&(S.F.st.size&&S.F.gw.size&&gwMulti(p)?gwList(p).some(g=>S.F.gw.has(g)&&S.F.st.has(gwSt(p,g))):inSet(S.F.st,stVals(p))&&inSet(S.F.gw,gwVals(p)));
+const fMatch=(p,F)=>inSet(F.kat,katVals(p))&&(F.st.size&&F.gw.size&&gwMulti(p)?gwList(p).some(g=>F.gw.has(g)&&F.st.has(gwSt(p,g))):inSet(F.st,stVals(p))&&inSet(F.gw,gwVals(p)));
+const fOk=p=>fMatch(p,S.F);
 const fCount=()=>S.F.st.size+S.F.kat.size+S.F.gw.size;
 const fActive=()=>fCount()+(S.F.hide?1:0);
 const listPins=()=>planPins().filter(fOk);
 const visPins=()=>S.F.hide?[]:listPins();
 function saveF(){ls.set('vo_filter',JSON.stringify({st:[...S.F.st],kat:[...S.F.kat],gw:[...S.F.gw],hide:S.F.hide,titles:S.F.titles}))}
-function fDesc(){const n=v=>v==='ohne'?'ohne':v;return [[...S.F.st].map(v=>ST[v]).join('/'),[...S.F.kat].map(v=>v==='ohne'?'ohne Kategorie':KAT[v]).join('/'),[...S.F.gw].map(v=>v==='ohne'?'ohne Gewerk':v).join('/')].filter(Boolean).join('; ')}
+function fDesc(F=S.F){return [[...F.st].map(v=>ST[v]).join('/'),[...F.kat].map(v=>v==='ohne'?'ohne Typ':KAT[v]||v).join('/'),[...F.gw].map(v=>v==='ohne'?'ohne Gewerk':v).join('/')].filter(Boolean).join('; ')}
 function resetF(){S.F={st:new Set(),kat:new Set(),gw:new Set(),hide:false,titles:S.F.titles};saveF()}
 function renderFilter(){
   const all=planPins(),cnt=(fn,v)=>all.filter(p=>fn(p).includes(v)).length;
@@ -1370,19 +1371,40 @@ $('#pvOrig').onclick=async()=>{const {pinId,i}=S.pv,p=pinById(pinId),f=p&&p.phot
   await delAssets(fAssets(f).filter(x=>x!==f.orig&&x!==f.origTh));renderPv()};
 
 /* ---------- Export ---------- */
+/* Berichtsexport: eigene Filter, unabhängig von der Planfilterung (zuletzt gewählte werden gemerkt) */
+function loadRF(){try{const o=JSON.parse(ls.get('vo_rfilter')||'{}');return{st:new Set(o.st||[]),kat:new Set(o.kat||[]),gw:new Set(o.gw||[])}}catch(e){return{st:new Set(),kat:new Set(),gw:new Set()}}}
+function saveRF(F){ls.set('vo_rfilter',JSON.stringify({st:[...F.st],kat:[...F.kat],gw:[...F.gw]}))}
 $('#hExport').onclick=async()=>{
   const pl=curPlan();if(!pl)return;
-  const nf=listPins().length,na=planPins().length,f=fCount()>0;
-  const btns=f?[{l:`PDF-Bericht – gefilterte Pins (${nf})`,v:'pdf:filter',c:'pri'},{l:`PDF-Bericht – alle Pins (${na})`,v:'pdf:all'},{l:`CSV – gefilterte Pins (${nf})`,v:'csv:filter'},{l:`CSV – alle Pins (${na})`,v:'csv:all'}]
-    :[{l:`PDF-Bericht – alle Pins (${na})`,v:'pdf:all',c:'pri'},{l:'PDF-Bericht – nur offene Pins',v:'pdf:open'},{l:'Pin-Liste als CSV (Excel)',v:'csv:all'}];
-  const a=await modal('Export',`<p>${esc(pl.name)}${f?`<br>Filter: <b>${esc(fDesc())}</b>`:''}</p>`,[...btns,{l:'Abbrechen',v:null}]);
-  if(!a)return;const [k,m]=a.split(':');if(k==='pdf')exportPdf(m);else exportCsv(m);
+  const all=planPins(),F=loadRF();
+  // nur Werte anbieten, die es gibt (gewählte bleiben sichtbar)
+  for(const k of ['kat','gw'])for(const v of [...F[k]])if(!all.some(p=>(k==='kat'?katVals:gwVals)(p).includes(v)))F[k].delete(v);
+  const cnt=(fn,v)=>all.filter(p=>fn(p).includes(v)).length;
+  const chip=(grp,v,l,n,dot)=>`<button type="button" class="chip${F[grp].has(v)?' on':''}" data-g="${grp}" data-v="${esc(v)}">${dot?`<i class="cdot" style="background:${dot}"></i>`:''}${esc(l)} (${n})</button>`;
+  const draw=()=>{
+    const kv=[...Object.keys(KAT),...(cnt(katVals,'ohne')?['ohne']:[])].filter(v=>cnt(katVals,v));
+    const gv=[...GEW.filter(g=>cnt(gwVals,g)),...all.flatMap(gwList).filter((g,i,a)=>!GEW.includes(g)&&a.indexOf(g)===i),...(cnt(gwVals,'ohne')?['ohne']:[])];
+    const n=all.filter(p=>fMatch(p,F)).length;
+    $('#rfBody').innerHTML=`<div class="lbl">Status</div><div class="chips">${Object.keys(ST).map(v=>chip('st',v,ST[v],cnt(stVals,v))).join('')}</div>
+      <div class="lbl">Typ</div><div class="chips">${kv.map(v=>chip('kat',v,v==='ohne'?'ohne Typ':KAT[v],cnt(katVals,v),KCOL[v==='ohne'?'none':v])).join('')||'<small class="meta">–</small>'}</div>
+      <div class="lbl">Gewerk</div><div class="chips">${gv.map(v=>chip('gw',v,v==='ohne'?'ohne Gewerk':v,cnt(gwVals,v))).join('')||'<small class="meta">Noch keine Gewerke vergeben</small>'}</div>
+      <p class="note" style="margin:10px 0 0"><b>${n} von ${all.length} Pins</b> im Bericht${F.st.size+F.kat.size+F.gw.size?' · '+esc(fDesc(F)):' (keine Auswahl = alle)'}</p>
+      <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="rfAll">Alle Pins</button>${fCount()?'<button type="button" class="btn" id="rfCur">Planfilter übernehmen</button>':''}</div>`;
+    $('#rfAll').onclick=()=>{F.st.clear();F.kat.clear();F.gw.clear();draw()};
+    if($('#rfCur'))$('#rfCur').onclick=()=>{for(const k of ['st','kat','gw'])F[k]=new Set(S.F[k]);draw()}};
+  const pr=modal('Bericht exportieren',`<p style="margin:0 0 4px">${esc(pl.name)}</p><p class="note" style="margin:0">Filter nur für diesen Export, die Anzeige im Plan bleibt unverändert.</p><div id="rfBody"></div>`,
+    [{l:'PDF-Bericht',v:'pdf',c:'pri'},{l:'CSV (Excel)',v:'csv'},{l:'Abbrechen',v:null}]);
+  draw();
+  $('#rfBody').onclick=e=>{const b=e.target.closest('.chip[data-g]');if(!b)return;const set=F[b.dataset.g],v=b.dataset.v;set.has(v)?set.delete(v):set.add(v);draw()};
+  const a=await pr;if(!a)return;saveRF(F);
+  if(!all.some(p=>fMatch(p,F))){toast('Keine Pins für diese Auswahl');return}
+  if(a==='pdf')exportPdf('rep',F);else exportCsv('rep',F);
 };
 function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`}
-function exportCsv(mode){
-  const pl=curPlan(),pr=curProj(),desc=mode==='filter'?fDesc():'';
+function exportCsv(mode,F){
+  const pl=curPlan(),pr=curProj(),desc=F?fDesc(F):mode==='filter'?fDesc():'';
   const rows=[['Nr','Kategorie','Gewerk','Titel','Status','Beschreibung','Projekt','Gruppe','Plan','X (%)','Y (%)','Fotos','Erstellt','Geändert']];
-  (mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
+  (F?planPins().filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}_${stamp()}.csv`,csv);
 }
@@ -1427,8 +1449,8 @@ function wholePlan(small,all,p){ // Gesamtplan klein: alle Pins als Punkte, aktu
   x.beginPath();x.arc(X,Y,R+x.lineWidth,0,Math.PI*2);x.lineWidth=Math.max(1.5,W/600);x.strokeStyle='#111827';x.stroke();
   x.beginPath();x.arc(X,Y,r0*1.6,0,Math.PI*2);x.fillStyle=kcol(p);x.fill();x.lineWidth=2;x.strokeStyle='#fff';x.stroke();
   const d=c.toDataURL('image/jpeg',.8),ar=W/H;c.width=c.height=0;return{d,ar}}
-async function exportPdf(mode){
-  const pl=curPlan(),pr=curProj();let pins=mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=mode==='filter'?fDesc():'';
+async function exportPdf(mode,F){
+  const pl=curPlan(),pr=curProj();let pins=F?planPins().filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=F?fDesc(F):mode==='filter'?fDesc():'';
   busy('Bericht wird erstellt …');
   try{
     const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),allPins=planPins();
