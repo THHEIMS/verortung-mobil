@@ -391,7 +391,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='21.12.2026 14:20'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='21.12.2026 14:35'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -438,7 +438,7 @@ window.addEventListener('error',e=>{try{toast('Fehler: '+(e.message||'unbekannt'
 window.addEventListener('unhandledrejection',e=>{try{const r=e.reason;if(r&&r.code==='declined')return;toast('Fehler: '+((r&&(r.message||r.code))||r),5000)}catch(_){}});
 let toastT;
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),ms)}
-function busy(m){$('#busyTx').textContent=m||'Bitte warten …';$('#busy').classList.remove('hide')}
+function busy(m){$('#busyTx').textContent=(S.bpre||'')+(m||'Bitte warten …');$('#busy').classList.remove('hide')}
 function idle(){$('#busy').classList.add('hide')}
 function errMsg(e){return (e&&(e.message||e.code))||String(e)}
 function modal(title,html,buttons,horiz){
@@ -735,8 +735,9 @@ async function moveInGroup(id,dir){
 async function groupMenu(g){
   const sub=S.plans.filter(p=>inTree(p,g)),direct=groupPlans(g),last=segs(g).pop(),par=parentOf(g);
   const a=await modal(g,`<p>${sub.length} ${sub.length===1?'Plan':'Pläne'}${sub.length!==direct.length?` (davon ${direct.length} direkt in dieser Gruppe)`:''}</p>`,
-    [{l:'Untergruppe bilden',v:'sub',c:'pri'},{l:'Umbenennen',v:'ren'},{l:par?`Auflösen (Pläne nach „${segs(par).pop()}“)`:'Auflösen (Pläne behalten)',v:'dis'},{l:'Mit allen Plänen löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}]);
+    [{l:'Bericht exportieren',v:'rep',c:'pri'},{l:'Untergruppe bilden',v:'sub'},{l:'Umbenennen',v:'ren'},{l:par?`Auflösen (Pläne nach „${segs(par).pop()}“)`:'Auflösen (Pläne behalten)',v:'dis'},{l:'Mit allen Plänen löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null}]);
   const setG=(x,ng)=>wq('plans/'+x.id,()=>S.db.doc('plans/'+x.id).update({group:ng,updated:Date.now()}));
+  if(a==='rep')return groupReport(g,sub);
   const moveTo=(x,np)=>{const cur=grpOf(x),rest=cur===g?'':cur.slice(g.length+3);return normG([np,rest].filter(Boolean).join(' / '))};
   if(a==='sub'){
     const n=normG(await ask(`Neue Untergruppe in „${last}“`,'')||'');if(!n)return;
@@ -1374,37 +1375,64 @@ $('#pvOrig').onclick=async()=>{const {pinId,i}=S.pv,p=pinById(pinId),f=p&&p.phot
 /* Berichtsexport: eigene Filter, unabhängig von der Planfilterung (zuletzt gewählte werden gemerkt) */
 function loadRF(){try{const o=JSON.parse(ls.get('vo_rfilter')||'{}');return{st:new Set(o.st||[]),kat:new Set(o.kat||[]),gw:new Set(o.gw||[])}}catch(e){return{st:new Set(),kat:new Set(),gw:new Set()}}}
 function saveRF(F){ls.set('vo_rfilter',JSON.stringify({st:[...F.st],kat:[...F.kat],gw:[...F.gw]}))}
-$('#hExport').onclick=async()=>{
-  const pl=curPlan();if(!pl)return;
-  const all=planPins(),F=loadRF();
-  // nur Werte anbieten, die es gibt (gewählte bleiben sichtbar)
+/* Filterdialog für Berichte; all = Pins im Umfang, info = Kopftext */
+async function rfDialog(title,info,all,btns){
+  const F=loadRF();
   for(const k of ['kat','gw'])for(const v of [...F[k]])if(!all.some(p=>(k==='kat'?katVals:gwVals)(p).includes(v)))F[k].delete(v);
   const cnt=(fn,v)=>all.filter(p=>fn(p).includes(v)).length;
   const chip=(grp,v,l,n,dot)=>`<button type="button" class="chip${F[grp].has(v)?' on':''}" data-g="${grp}" data-v="${esc(v)}">${dot?`<i class="cdot" style="background:${dot}"></i>`:''}${esc(l)} (${n})</button>`;
+  const curOk=S.view==='plan'&&fCount();
   const draw=()=>{
-    const kv=[...Object.keys(KAT),...(cnt(katVals,'ohne')?['ohne']:[])].filter(v=>cnt(katVals,v));
+    const kv=[...Object.keys(KAT),'ohne'].filter(v=>cnt(katVals,v));
     const gv=[...GEW.filter(g=>cnt(gwVals,g)),...all.flatMap(gwList).filter((g,i,a)=>!GEW.includes(g)&&a.indexOf(g)===i),...(cnt(gwVals,'ohne')?['ohne']:[])];
     const n=all.filter(p=>fMatch(p,F)).length;
     $('#rfBody').innerHTML=`<div class="lbl">Status</div><div class="chips">${Object.keys(ST).map(v=>chip('st',v,ST[v],cnt(stVals,v))).join('')}</div>
       <div class="lbl">Typ</div><div class="chips">${kv.map(v=>chip('kat',v,v==='ohne'?'ohne Typ':KAT[v],cnt(katVals,v),KCOL[v==='ohne'?'none':v])).join('')||'<small class="meta">–</small>'}</div>
       <div class="lbl">Gewerk</div><div class="chips">${gv.map(v=>chip('gw',v,v==='ohne'?'ohne Gewerk':v,cnt(gwVals,v))).join('')||'<small class="meta">Noch keine Gewerke vergeben</small>'}</div>
       <p class="note" style="margin:10px 0 0"><b>${n} von ${all.length} Pins</b> im Bericht${F.st.size+F.kat.size+F.gw.size?' · '+esc(fDesc(F)):' (keine Auswahl = alle)'}</p>
-      <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="rfAll">Alle Pins</button>${fCount()?'<button type="button" class="btn" id="rfCur">Planfilter übernehmen</button>':''}</div>`;
+      <div class="bar" style="margin-top:6px"><button type="button" class="btn" id="rfAll">Alle Pins</button>${curOk?'<button type="button" class="btn" id="rfCur">Planfilter übernehmen</button>':''}</div>`;
     $('#rfAll').onclick=()=>{F.st.clear();F.kat.clear();F.gw.clear();draw()};
     if($('#rfCur'))$('#rfCur').onclick=()=>{for(const k of ['st','kat','gw'])F[k]=new Set(S.F[k]);draw()}};
-  const pr=modal('Bericht exportieren',`<p style="margin:0 0 4px">${esc(pl.name)}</p><p class="note" style="margin:0">Filter nur für diesen Export, die Anzeige im Plan bleibt unverändert.</p><div id="rfBody"></div>`,
-    [{l:'PDF-Bericht',v:'pdf',c:'pri'},{l:'CSV (Excel)',v:'csv'},{l:'Abbrechen',v:null}]);
+  const pr=modal(title,`<p style="margin:0 0 4px">${info}</p><p class="note" style="margin:0">Filter nur für diesen Export, die Anzeige im Plan bleibt unverändert.</p><div id="rfBody"></div>`,[...btns,{l:'Abbrechen',v:null}]);
   draw();
   $('#rfBody').onclick=e=>{const b=e.target.closest('.chip[data-g]');if(!b)return;const set=F[b.dataset.g],v=b.dataset.v;set.has(v)?set.delete(v):set.add(v);draw()};
-  const a=await pr;if(!a)return;saveRF(F);
-  if(!all.some(p=>fMatch(p,F))){toast('Keine Pins für diese Auswahl');return}
-  if(a==='pdf')exportPdf('rep',F);else exportCsv('rep',F);
+  const a=await pr;if(!a)return null;saveRF(F);
+  if(!all.some(p=>fMatch(p,F))){toast('Keine Pins für diese Auswahl');return null}
+  return {a,F};
+}
+$('#hExport').onclick=async()=>{
+  const pl=curPlan();if(!pl)return;
+  const r=await rfDialog('Bericht exportieren',esc(pl.name),planPins(),[{l:'PDF-Bericht',v:'pdf',c:'pri'},{l:'CSV (Excel)',v:'csv'}]);if(!r)return;
+  if(r.a==='pdf')exportPdf('rep',r.F);else exportCsv('rep',r.F);
 };
+/* Gruppenbericht: je Plan (inkl. Untergruppen) ein PDF, gesammelt als ZIP; CSV gesamt */
+async function groupReport(g,sub){
+  const ids=new Set(sub.map(x=>x.id)),all=S.pins.filter(x=>ids.has(x.planId));
+  if(!all.length){toast('Keine Pins in dieser Gruppe');return}
+  const r=await rfDialog('Bericht für Gruppe',`${esc(g)} · ${sub.length} ${sub.length===1?'Plan':'Pläne'} inkl. Untergruppen`,all,
+    [{l:'PDF je Plan (ZIP)',v:'pdf',c:'pri'},{l:'CSV gesamt (Excel)',v:'csv'}]);if(!r)return;
+  const plans=sub.slice().sort((a,b)=>grpOf(a).localeCompare(grpOf(b),'de')||sortKey(a)-sortKey(b)).filter(pl=>all.some(x=>x.planId===pl.id&&fMatch(x,r.F)));
+  const pr=curProj(),last=segs(g).pop();
+  if(r.a==='csv')return exportCsv('rep',r.F,plans.map(x=>x.id),last);
+  const fn=t=>String(t||'').replace(/[\\/:*?"<>|]+/g,'-').trim()||'Plan';
+  try{const JSZip=await loadJSZip(),zip=new JSZip(),used=new Set();let ok=0;const bad=[];
+    for(const [k,pl] of plans.entries()){S.bpre=`Plan ${k+1}/${plans.length}: `;
+      try{const o=await exportPdf('rep',r.F,pl.id,true);
+        const rel=grpOf(pl)===g?'':grpOf(pl).slice(g.length+3);let path=[...segs(rel).map(fn),fn(pl.name)].join('/');
+        let q=path,c=2;while(used.has(q))q=path+'_'+c++;used.add(q);zip.file(q+'.pdf',o.blob);ok++}
+      catch(e){bad.push(pl.name)}}
+    S.bpre='';busy('ZIP wird erstellt …');
+    const blob=await zip.generateAsync({type:'blob',compression:'STORE'});idle();
+    if(bad.length)await modal('Hinweis',`<p>Für ${bad.length} Plan/Pläne konnte kein Bericht erzeugt werden: ${esc(bad.join(', '))}</p>`,[{l:'OK',v:1,c:'pri'}]);
+    if(ok)await save(`Verortung_${pr.name}_${last}${r.F.st.size+r.F.kat.size+r.F.gw.size?'_gefiltert':''}_${stamp()}.zip`,blob);
+  }catch(e){S.bpre='';idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
+}
 function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`}
-function exportCsv(mode,F){
-  const pl=curPlan(),pr=curProj(),desc=F?fDesc(F):mode==='filter'?fDesc():'';
+function exportCsv(mode,F,plIds,gname){
+  const pr=curProj(),desc=F?fDesc(F):mode==='filter'?fDesc():'';
+  const pl=plIds?{name:gname}:curPlan(),pls=plIds?plIds.map(id=>S.plans.find(x=>x.id===id)).filter(Boolean):[pl];
   const rows=[['Nr','Kategorie','Gewerk','Titel','Status','Beschreibung','Projekt','Gruppe','Plan','X (%)','Y (%)','Fotos','Erstellt','Geändert']];
-  (F?planPins().filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
+  for(const pl of pls)(F?S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0)).filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}_${stamp()}.csv`,csv);
 }
@@ -1449,11 +1477,11 @@ function wholePlan(small,all,p){ // Gesamtplan klein: alle Pins als Punkte, aktu
   x.beginPath();x.arc(X,Y,R+x.lineWidth,0,Math.PI*2);x.lineWidth=Math.max(1.5,W/600);x.strokeStyle='#111827';x.stroke();
   x.beginPath();x.arc(X,Y,r0*1.6,0,Math.PI*2);x.fillStyle=kcol(p);x.fill();x.lineWidth=2;x.strokeStyle='#fff';x.stroke();
   const d=c.toDataURL('image/jpeg',.8),ar=W/H;c.width=c.height=0;return{d,ar}}
-async function exportPdf(mode,F){
-  const pl=curPlan(),pr=curProj();let pins=F?planPins().filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=F?fDesc(F):mode==='filter'?fDesc():'';
+async function exportPdf(mode,F,plId,ret){
+  const pl=plId?S.plans.find(x=>x.id===plId):curPlan(),pr=curProj(),PP=S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0));let pins=F?PP.filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=F?fDesc(F):mode==='filter'?fDesc():'';
   busy('Bericht wird erstellt …');
   try{
-    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),allPins=planPins();
+    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),allPins=PP;
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
     const BL=[43,48,112],M=12,CW=186,BOT=283,planTx=(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name,stTx=stTxt;
     const head=(txt,right)=>{doc.setFillColor(...BL);doc.rect(M,12,CW,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(10.5);
@@ -1536,9 +1564,9 @@ async function exportPdf(mode,F){
     const n=doc.getNumberOfPages();
     for(let i=1;i<=n;i++){doc.setPage(i);const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
       doc.setFontSize(8);doc.setTextColor(110);doc.text(`Seite ${i} / ${n}`,W-12,H-6,{align:'right'});doc.text(pdfTxt(`${pr.name} - ${planTx}`),12,H-6);doc.setTextColor(0)}
-    const blob=doc.output('blob');idle();
+    const blob=doc.output('blob');if(ret)return{blob};idle();
     await save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}${onlyOpen?'_offen':''}_${stamp()}.pdf`,blob);
-  }catch(e){idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
+  }catch(e){if(ret)throw e;idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
   finally{freeTmp()}
 }
 /* ---------- ZIP-Export / -Import ---------- */
