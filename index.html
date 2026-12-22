@@ -393,7 +393,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='22.12.2026 06:30'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='22.12.2026 09:45'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -731,15 +731,22 @@ $('#planGrid').onclick=e=>{
   const m=e.target.closest('.more');if(m){e.stopPropagation();return planMenu(m.dataset.id)}
   const c=e.target.closest('.pcard');if(c)openPlan(c.dataset.id);
 };
+/* Geschoss eines Plans (Präfix der Pin-Nummern im Bericht): manuell (plan.gesch, '-' = keins) oder aus dem Plannamen */
+const GESCH_RE=/(?:^|[\s_\-(])((?:UG|KG|EG|DG)\d?|\d+\.\s?OG|OG\s?\d+|Mezz(?:anine)?)(?=$|[\s_\-)])/i;
+function geschOf(pl){if(!pl)return'';if(pl.gesch)return pl.gesch==='-'?'':pl.gesch;const n=String(pl.name||'').trim();
+  if(n.length<=12&&GESCH_RE.test(' '+n))return n;const m=(' '+n).match(GESCH_RE);return m?m[1].replace(/\s+/g,''):''}
+const pnr=(pl,p)=>{const g=geschOf(pl);return g?g+'-'+p.nr:String(p.nr)};
 async function planMenu(id){
   const p=S.plans.find(x=>x.id===id);if(!p)return;
   const list=groupPlans(grpOf(p)),i=list.indexOf(p);
-  const btns=[{l:'Gruppe ändern',v:'grp'},{l:'Umbenennen',v:'ren'}];
+  const btns=[{l:'Gruppe ändern',v:'grp'},{l:'Umbenennen',v:'ren'},{l:`Geschoss im Bericht: ${geschOf(p)||'–'}`,v:'ges'}];
   if(i>0)btns.push({l:'↑ Nach oben',v:'up'});if(i<list.length-1)btns.push({l:'↓ Nach unten',v:'down'});
   btns.push({l:'Plan löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null});
   const a=await modal(p.name,grpOf(p)?`<p>Gruppe: ${esc(grpOf(p))}</p>`:'',btns);
   if(a==='up'||a==='down')return moveInGroup(id,a==='up'?-1:1);
   if(a==='grp'){const g=await groupPick('Gruppe ändern',grpOf(p));if(g!=null&&g!==grpOf(p))wq('plans/'+id,()=>S.db.doc('plans/'+id).update({group:g,order:Date.now(),updated:Date.now()}))}
+  if(a==='ges'){const n=await ask('Geschoss (Präfix der Pin-Nummern im Bericht, z. B. EG, 1.OG). Leer = automatisch aus dem Plannamen, „-“ = ohne',p.gesch||'');if(n===null||n===undefined)return;
+    wq('plans/'+id,()=>S.db.doc('plans/'+id).update({gesch:String(n).trim().slice(0,16),updated:Date.now()}));toast(`Geschoss: ${geschOf({...p,gesch:String(n).trim()})||'ohne'}`)}
   if(a==='ren'){const n=await ask('Plan umbenennen',p.name);if(n)wq('plans/'+id,()=>S.db.doc('plans/'+id).update({name:n,updated:Date.now()}))}
   if(a==='del'){
     const n=S.pins.filter(x=>x.planId===id).length;
@@ -1532,7 +1539,7 @@ function exportCsv(mode,F,plIds,gname,ret){
   const pr=curProj(),desc=F?fDesc(F):mode==='filter'?fDesc():'';
   const pl=plIds?{name:gname}:curPlan(),pls=plIds?plIds.map(id=>S.plans.find(x=>x.id===id)).filter(Boolean):[pl];
   const rows=[['Nr','Kategorie','Gewerk','Titel','Status','Beschreibung','Projekt','Gruppe','Plan','X (%)','Y (%)','Fotos','Erstellt','Geändert']];
-  for(const pl of pls)(F?S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0)).filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins()).forEach(p=>rows.push([p.nr,KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
+  for(const pl of pls)(F?S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0)).filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins()).forEach(p=>rows.push([pnr(pl,p),KAT[p.kat]||'',gwStTxt(p),p.title||'',stTxt(p),p.note||'',pr.name,grpOf(pl),pl.name,(p.x*100).toFixed(1).replace('.',','),(p.y*100).toFixed(1).replace('.',','),(p.photos||[]).length,fmtDT(p.created),fmtDT(p.updated)]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const nm=`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}_${stamp()}.csv`;if(ret)return{name:nm,data:csv};
   save(nm,csv);
@@ -1544,7 +1551,7 @@ function drawPin(c,X,Y,LX,LY,r,p,numOnly){ // Punkt, Leitlinie, Beschriftung (nu
   c.strokeStyle='#111827';c.lineWidth=Math.max(1.5,r*.1);c.beginPath();c.moveTo(X,Y);c.lineTo(LX,LY);c.stroke();
   c.beginPath();c.arc(X,Y,r*.36,0,Math.PI*2);c.fillStyle=done?'#fff':col;c.fill();c.lineWidth=Math.max(1.5,r*.12);c.strokeStyle=done?col:'#fff';c.stroke();
   c.lineWidth=Math.max(1,r*.05);c.strokeStyle='#111827';c.beginPath();c.arc(X,Y,r*.36+Math.max(1.5,r*.12)/2,0,Math.PI*2);c.stroke();
-  let txt=numOnly?(done?'✓ ':'')+p.nr:(done?'✓ ':'')+[KATK[p.kat],String(p.nr),gwTxt(p)].filter(Boolean).join(' ');if(!numOnly&&S.F.titles&&p.title)txt+='  '+(p.title.length>28?p.title.slice(0,27)+'…':p.title);
+  let txt=numOnly?(done?'✓ ':'')+(typeof numOnly==='string'?numOnly:p.nr):(done?'✓ ':'')+[KATK[p.kat],String(p.nr),gwTxt(p)].filter(Boolean).join(' ');if(!numOnly&&S.F.titles&&p.title)txt+='  '+(p.title.length>28?p.title.slice(0,27)+'…':p.title);
   c.font=`bold ${Math.round(r*.9)}px Arial`;const h=r*1.55,w=c.measureText(txt).width+r*.9;
   rr(c,LX-w/2,LY-h/2,w,h,h/2);c.fillStyle=done?'#fff':col;c.fill();c.lineWidth=Math.max(1.5,r*.1);c.strokeStyle=done?col:'#fff';c.stroke();
   c.fillStyle=done?col:'#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,LX,LY+r*.04);
@@ -1583,7 +1590,7 @@ async function exportPdf(mode,F,plId,ret){
   const pl=plId?S.plans.find(x=>x.id===plId):curPlan(),pr=curProj(),PP=S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0));let pins=F?PP.filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=F?fDesc(F):mode==='filter'?fDesc():'';
   busy('Bericht wird erstellt …');
   try{
-    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),allPins=PP;
+    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),_g=geschOf(pl),_m=p=>_g?{...p,nr:_g+'-'+p.nr}:p,allPins=PP.map(_m);pins=pins.map(_m);
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
     const BL=[43,48,112],M=12,CW=186,BOT=283,planTx=(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name,stTx=stTxt;
     const head=(txt,right)=>{doc.setFillColor(...BL);doc.rect(M,12,CW,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(10.5);
@@ -1610,14 +1617,15 @@ async function exportPdf(mode,F,plId,ret){
     const tRow=(yy,cs,vals,dot)=>{let x=M;doc.setDrawColor(0);doc.setFontSize(9);cs.forEach(([t,w],i)=>{doc.rect(x,yy,w,ROWH,'S');let tx=x+2;
       if(i===dot.col&&dot.c){doc.setFillColor(...hexRgb(dot.c));doc.rect(x+2,yy+1.8,3,3,'F');tx+=5}
       const lk=dot.link&&i===cs.length-1;if(lk)doc.setTextColor(37,99,235);
-      doc.text(doc.splitTextToSize(pdfTxt(String(vals[i])),w-(tx-x)-1.5)[0]||'',tx,yy+4.4);if(lk)doc.setTextColor(0);x+=w});
+      const tt=pdfTxt(String(vals[i])),av=w-(tx-x)-1.5;let fs=9;if(i===0)while(fs>6.5&&doc.getTextWidth(tt)>av){fs-=.5;doc.setFontSize(fs)} // Nr. (mit Geschoss) verkleinern statt abschneiden
+      doc.text(doc.splitTextToSize(tt,av)[0]||'',tx,yy+4.4);doc.setFontSize(9);if(lk)doc.setTextColor(0);x+=w});
       if(dot.link)doc.link(M,yy,cs.reduce((a,c)=>a+c[1],0),ROWH,{pageNumber:dot.link})};
     tHead(y,cols);y+=ROWH;
     for(const k of [...Object.keys(KAT),'none']){const ps=pins.filter(p=>(KAT[p.kat]?p.kat:'none')===k);if(!ps.length)continue; // nur vorhandene Typen
       tRow(y,cols,[k==='none'?'ohne Typ':KAT[k],ps.length,ps.filter(p=>p.status!=='erledigt').length,ps.filter(p=>p.status==='erledigt').length],{col:0,c:KCOL[k]});y+=ROWH}
     // Inhaltsverzeichnis
     doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Inhalt',M,tocStart-3);
-    const tc=[['Nr.',13],['Typ',34],['Gewerk',26],['Titel',77],['Status',20],['Seite',16]];
+    const tc=[['Nr.',_g?21:13],['Typ',32],['Gewerk',24],['Titel',_g?73:81],['Status',20],['Seite',16]];
     let ty=tocStart;tHead(ty,tc);ty+=ROWH;let rowsLeft=cap0;
     const tocRows=[{v:['','Übersichtsplan','','Plan mit allen Pins','',ovPage]},...pins.map((p,i)=>({v:[p.nr,KAT[p.kat]||'–',gwTxt(p)||'–',p.title||'–',stTx(p),startPg[i]],c:kcol(p)}))];
     for(const r of tocRows){if(rowsLeft<=0){doc.addPage('a4','portrait');ty=20;tHead(ty,tc);ty+=ROWH;rowsLeft=capC}
@@ -1631,7 +1639,7 @@ async function exportPdf(mode,F,plId,ret){
      doc.setDrawColor(80);doc.roundedRect(lxp,15.6,3,3,.6,.6,'S');doc.text('weiß mit Haken = erledigt',lxp+4,18);doc.setFontSize(9)}
     if(desc)doc.text(pdfTxt('Filter: '+desc),285,22.5,{align:'right'});
     {const c=scaled(P0,3400),cx=c.getContext('2d'),r=Math.max(10,c.width/120);
-     const R=r*1.6,lk=pins.map(p=>{const o=pdfOff(p,c.width,c.height);return{b:drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,R,p,true),X:p.x*c.width,Y:p.y*c.height}});
+     const R=r*1.6,lk=pins.map(p=>{const o=pdfOff(p,c.width,c.height);return{b:drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,R,p,_g?String(p.nr).slice(_g.length+1):true),X:p.x*c.width,Y:p.y*c.height}});
      const aw=273,ah=172,ar=c.width/c.height;let iw=aw,ih=aw/ar;if(ih>ah){ih=ah;iw=ah*ar}
      const ox=12+(aw-iw)/2,oy=27,k=iw/c.width;
      doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',ox,oy,iw,ih);c.width=c.height=0;
