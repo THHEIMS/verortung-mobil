@@ -286,6 +286,7 @@ textarea{min-height:70px}
       <p class="note" id="setInfo" style="margin-top:4px"></p>
       <div class="sec"><h2>Typen</h2><div id="setKat"></div><button class="btn sadd" id="addKat">+ Typ</button></div>
       <div class="sec"><h2>Gewerke</h2><div id="setGew"></div><button class="btn sadd" id="addGew">+ Gewerk</button></div>
+      <div class="sec"><h2>Geschoss-Präfixe (Pin-Nr. im Bericht)</h2><div id="setGp"></div><p class="note" style="margin:4px 0">Antippen zum Ändern. Leer = Standard (EG 00, 1.OG 01 …, UG U1, DG DG). Das Geschoss eines Plans: Plan ⋯ → „Geschoss im Bericht“.</p></div>
       <div class="sec"><h2>Export-Vorlagen (Firmen)</h2><div id="setVl"></div><button class="btn sadd" id="addVl">+ Vorlage</button></div>
       <div class="sec"><h2>Sonstiges</h2><div class="bar"><button class="btn" id="setToStd">Als Standard für alle übernehmen</button><button class="btn danger" id="setReset">Standardwerte wiederherstellen</button></div>
         <p class="note">Typen antippen zum Bearbeiten (Name, Kürzel, Farbe, Mehrfach-Gewerk). Gewerk umbenennen ändert auch die bestehenden Pins im jeweiligen Gültigkeitsbereich.</p></div>
@@ -393,7 +394,7 @@ textarea{min-height:70px}
 <script>
 "use strict";
 const OFFLINE=/*@OFFLINE*/true;
-const APPVER='22.12.2026 09:45'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
+const APPVER='22.12.2026 10:15'; // true = eigenständige Offline-App (GitHub Pages), false = claude.ai-Version
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const PDFJS=OFFLINE?'lib/pdf.min.js':CDN+'pdf.js/3.11.174/pdf.min.js';
 const PDFJSW=OFFLINE?'lib/pdf.worker.min.js':CDN+'pdf.js/3.11.174/pdf.worker.min.js';
@@ -404,6 +405,7 @@ const MAXPX=12e6, MAXSIDE=6000;
 const DEF_GEW=['BMA','EMA','SPR','ELT','MSR','BOS','KAE','SAN','HZG','IT','INTRA'];
 const DEF_KAT=[{k:'mangel',l:'Mangel',s:'M',c:'#dc2626'},{k:'doku',l:'Dokumentation',s:'D',c:'#2563eb'},{k:'frage',l:'Frage',s:'F',c:'#d97706'},{k:'schnitt',l:'Schnittstelle',s:'S',c:'#7c3aed',multi:true}];
 const GEW=[...DEF_GEW];
+const GP=[]; // Geschoss-Präfixe
 const VL=[]; // Export-Vorlagen (Firma, Ansprechpartner, Filter, Formate, Mailtext)
 const gwList=p=>Array.isArray(p.gewerke)?p.gewerke.filter(Boolean):(p.gewerk?[p.gewerk]:[]);
 const gwTxt=p=>gwList(p).map(g=>gwMulti(p)&&gwSt(p,g)==='erledigt'?g+'✓':g).join('/');
@@ -525,7 +527,7 @@ function sanCfg(d){
   const seen=new Set(),kat=[];
   for(const t of (Array.isArray(d&&d.kat)?d.kat:[])){const k=String(t&&t.k||'');if(!/^[a-z][a-z0-9]{0,20}$/i.test(k)||seen.has(k))continue;seen.add(k);
     kat.push({k,l:clean(t.l,30)||k,s:clean(t.s,3),c:/^#[0-9a-f]{6}$/i.test(t.c)?t.c:'#475569',multi:!!t.multi})}
-  return{gew:gew.length?gew:[...DEF_GEW],kat:kat.length?kat:DEF_KAT.map(t=>({...t,multi:!!t.multi})),vl:sanVl(d&&d.vl)}}
+  return{gew:gew.length?gew:[...DEF_GEW],kat:kat.length?kat:DEF_KAT.map(t=>({...t,multi:!!t.multi})),vl:sanVl(d&&d.vl),gp:(Array.isArray(d&&d.gp)?d.gp:[]).filter(x=>x&&x.g).map(x=>({g:String(x.g).slice(0,30),p:String(x.p||'').slice(0,8)})).slice(0,80)}}
 const DEF_SUBJ='{Projekt} - Berichte {Plan} ({Datum})';
 const DEF_BODY='{Anrede},\n\nanbei erhalten Sie die aktuellen Berichte zum Projekt {Projekt} ({Plan}) mit der Bitte um Prüfung und Bearbeitung der offenen Punkte.\n\nAnlagen:\n{Anlagen}\n\nMit freundlichen Grüßen\n';
 function sanVl(a){const arr=a=>(Array.isArray(a)?a:[]).map(x=>String(x).slice(0,40)).slice(0,60),out=[],seen=new Set();
@@ -534,10 +536,10 @@ function sanVl(a){const arr=a=>(Array.isArray(a)?a:[]).map(x=>String(x).slice(0,
     out.push({id,firma:st(v.firma,80),anrede:['Herr','Frau'].includes(v.anrede)?v.anrede:'',name:st(v.name,80),to:st(v.to,300),cc:st(v.cc,300),
       F:{st:arr(F.st),kat:arr(F.kat),gw:arr(F.gw)},fmt:{pdf:f.pdf!==false,csv:!!f.csv,mail:f.mail!==false},subj:st(v.subj,200),body:st(v.body,4000)})}
   return out}
-const curCfg=()=>({gew:[...GEW],kat:Object.keys(KAT).map(k=>({k,l:KAT[k],s:KATK[k]||'',c:KCOL[k],multi:KMULTI.has(k)})),vl:JSON.parse(JSON.stringify(VL))});
+const curCfg=()=>({gew:[...GEW],kat:Object.keys(KAT).map(k=>({k,l:KAT[k],s:KATK[k]||'',c:KCOL[k],multi:KMULTI.has(k)})),vl:JSON.parse(JSON.stringify(VL)),gp:GP.map(x=>({...x}))});
 function katCss(){let c='';for(const k of Object.keys(KAT)){const v=KCOL[k];c+=`.k-${k}{--kc:${v}}.ktag.${k}{background:${v}22;color:${v}}#shKat button[data-v="${k}"].on{background:${v};color:#fff}`}$('#katCss').textContent=c}
 function renderKatSeg(){const ks=Object.keys(KAT),el=$('#shKat');el.innerHTML=ks.map(k=>`<button data-v="${k}">${KAT[k]}</button>`).join('');el.style.flexWrap=ks.length>4?'wrap':''}
-function applyCfg(d){const c=sanCfg(d);GEW.splice(0,GEW.length,...c.gew);VL.splice(0,VL.length,...c.vl);setKats(c.kat);katCss();renderKatSeg();
+function applyCfg(d){const c=sanCfg(d);GEW.splice(0,GEW.length,...c.gew);VL.splice(0,VL.length,...c.vl);GP.splice(0,GP.length,...c.gp);setKats(c.kat);katCss();renderKatSeg();
   if(S.view==='plan')renderPins();if(S.sheetId)fillSheet();if(S.view==='settings')renderSettings();if(!$('#fpanel').classList.contains('hide'))renderFilter()}
 /* Gültigkeit: Standard (settings/cfg) für alle Projekte; ein Projekt kann eigene Einstellungen haben (projects/<id>.cfg) */
 const hasCfg=p=>!!(p&&p.cfg&&Array.isArray(p.cfg.kat));
@@ -559,6 +561,8 @@ function renderSettings(){
   $('#setToStd').classList.toggle('hide',!pr||!own);
   const ks=Object.keys(KAT),arr=(i,n)=>`<button class="ib" data-up="${i}"${i?'':' disabled'}>↑</button><button class="ib" data-dn="${i}"${i<n-1?'':' disabled'}>↓</button>`;
   $('#setKat').innerHTML=ks.map((k,i)=>`<div class="srow" data-k="${k}"><span class="sw" style="background:${KCOL[k]}"></span><div class="grow"><b>${KAT[k]}</b><small>Kürzel ${KATK[k]||'–'}${KMULTI.has(k)?' · mehrere Gewerke':''}</small></div>${arr(i,ks.length)}</div>`).join('');
+  {const gs=[...new Set([...(S.pid?S.plans.map(geschOf).filter(Boolean):['UG','EG','1.OG','2.OG','3.OG','DG']),...GP.map(x=>x.g)])].sort((a,b)=>(defPre(a)||'zz').localeCompare(defPre(b)||'zz')||a.localeCompare(b,'de'));
+   $('#setGp').innerHTML=gs.map(g=>{const e=GP.find(x=>x.g.toLowerCase()===g.toLowerCase()),p=e?e.p:defPre(g);return `<div class="srow" data-g="${esc(g)}"><div class="grow"><b>${esc(g)}</b><small>${p?`Präfix ${esc(p)} → z. B. ${esc(p)}-12`:'kein Präfix'}${e?'':' (Standard)'}</small></div><span class="meta">›</span></div>`}).join('')||'<p class="note">Noch keine Pläne mit Geschoss.</p>'}
   $('#setVl').innerHTML=VL.length?VL.map(v=>`<div class="srow" data-v="${esc(v.id)}"><div class="grow"><b>${esc(v.firma||'(ohne Firma)')}</b><small>${esc([v.name,v.to].filter(Boolean).join(' · ')||'kein Ansprechpartner')} · ${fmtTxt(v.fmt)}${vlFD(v)?' · '+esc(vlFD(v)):''}</small></div><span class="meta">›</span></div>`).join(''):'<p class="note" style="margin:4px 0">Noch keine Vorlagen. Eine Vorlage legt Firma, Ansprechpartner, Berichtsfilter, Formate und den Mailtext fest.</p>';
   $('#setGew').innerHTML=GEW.map((g,i)=>`<div class="srow" data-g="${i}"><div class="grow"><b>${g}</b></div>${arr(i,GEW.length)}</div>`).join('');
 }
@@ -584,6 +588,9 @@ $('#setToStd').onclick=async()=>{if(!S.pid)return;
 const fmtTxt=f=>[f.pdf&&'PDF',f.csv&&'CSV',f.mail&&'E-Mail'].filter(Boolean).join('+')||'–';
 const vlF=v=>({st:new Set(v.F.st),kat:new Set(v.F.kat),gw:new Set(v.F.gw)});
 const vlFD=v=>fDesc(vlF(v));
+$('#setGp').onclick=async e=>{const r=e.target.closest('.srow');if(!r)return;const g=r.dataset.g,e0=GP.find(x=>x.g.toLowerCase()===g.toLowerCase());
+  const n=await ask(`Präfix für „${g}“ (z. B. 01). Leer = Standard (${defPre(g)||'kein Präfix'}), „-“ = kein Präfix`,e0?e0.p:'');if(n===null||n===undefined)return;
+  const v=String(n).trim();if(e0)GP.splice(GP.indexOf(e0),1);if(v)GP.push({g,p:v==='-'?'':v.slice(0,8)});saveCfg()};
 $('#setVl').onclick=e=>{const r=e.target.closest('.srow');if(r)vlDialog(r.dataset.v)};
 $('#addVl').onclick=()=>vlDialog(null);
 async function vlDialog(id){
@@ -735,18 +742,23 @@ $('#planGrid').onclick=e=>{
 const GESCH_RE=/(?:^|[\s_\-(])((?:UG|KG|EG|DG)\d?|\d+\.\s?OG|OG\s?\d+|Mezz(?:anine)?)(?=$|[\s_\-)])/i;
 function geschOf(pl){if(!pl)return'';if(pl.gesch)return pl.gesch==='-'?'':pl.gesch;const n=String(pl.name||'').trim();
   if(n.length<=12&&GESCH_RE.test(' '+n))return n;const m=(' '+n).match(GESCH_RE);return m?m[1].replace(/\s+/g,''):''}
-const pnr=(pl,p)=>{const g=geschOf(pl);return g?g+'-'+p.nr:String(p.nr)};
+/* Präfix der Pin-Nummer je Geschoss (Einstellungen → Geschoss-Präfixe, cfg.gp); Standard: EG=00, 1.OG=01 …, UG/KG=U1, DG=DG */
+function defPre(g){g=String(g||'').trim();let m;
+  if(/^EG$/i.test(g))return'00';if((m=g.match(/^(\d+)\.\s?OG$/i))||(m=g.match(/^OG\s?(\d+)$/i)))return String(+m[1]).padStart(2,'0');
+  if((m=g.match(/^(?:UG|KG)\s?(\d?)$/i)))return'U'+(m[1]||1);if(/^DG$/i.test(g))return'DG';return''}
+function prefixOf(pl){const g=geschOf(pl);if(!g)return'';const e=GP.find(x=>x.g.toLowerCase()===g.toLowerCase());return e?e.p:defPre(g)}
+const pnr=(pl,p)=>{const x=prefixOf(pl);return x?x+'-'+p.nr:String(p.nr)};
 async function planMenu(id){
   const p=S.plans.find(x=>x.id===id);if(!p)return;
   const list=groupPlans(grpOf(p)),i=list.indexOf(p);
-  const btns=[{l:'Gruppe ändern',v:'grp'},{l:'Umbenennen',v:'ren'},{l:`Geschoss im Bericht: ${geschOf(p)||'–'}`,v:'ges'}];
+  const btns=[{l:'Gruppe ändern',v:'grp'},{l:'Umbenennen',v:'ren'},{l:`Geschoss im Bericht: ${geschOf(p)||'–'}${prefixOf(p)?' (Nr. '+prefixOf(p)+'-…)':''}`,v:'ges'}];
   if(i>0)btns.push({l:'↑ Nach oben',v:'up'});if(i<list.length-1)btns.push({l:'↓ Nach unten',v:'down'});
   btns.push({l:'Plan löschen',v:'del',c:'danger'},{l:'Abbrechen',v:null});
   const a=await modal(p.name,grpOf(p)?`<p>Gruppe: ${esc(grpOf(p))}</p>`:'',btns);
   if(a==='up'||a==='down')return moveInGroup(id,a==='up'?-1:1);
   if(a==='grp'){const g=await groupPick('Gruppe ändern',grpOf(p));if(g!=null&&g!==grpOf(p))wq('plans/'+id,()=>S.db.doc('plans/'+id).update({group:g,order:Date.now(),updated:Date.now()}))}
   if(a==='ges'){const n=await ask('Geschoss (Präfix der Pin-Nummern im Bericht, z. B. EG, 1.OG). Leer = automatisch aus dem Plannamen, „-“ = ohne',p.gesch||'');if(n===null||n===undefined)return;
-    wq('plans/'+id,()=>S.db.doc('plans/'+id).update({gesch:String(n).trim().slice(0,16),updated:Date.now()}));toast(`Geschoss: ${geschOf({...p,gesch:String(n).trim()})||'ohne'}`)}
+    wq('plans/'+id,()=>S.db.doc('plans/'+id).update({gesch:String(n).trim().slice(0,16),updated:Date.now()}));toast(`Geschoss: ${geschOf({...p,gesch:String(n).trim()})||'ohne'} · Präfix ${prefixOf({...p,gesch:String(n).trim()})||'–'}`)}
   if(a==='ren'){const n=await ask('Plan umbenennen',p.name);if(n)wq('plans/'+id,()=>S.db.doc('plans/'+id).update({name:n,updated:Date.now()}))}
   if(a==='del'){
     const n=S.pins.filter(x=>x.planId===id).length;
@@ -1590,7 +1602,7 @@ async function exportPdf(mode,F,plId,ret){
   const pl=plId?S.plans.find(x=>x.id===plId):curPlan(),pr=curProj(),PP=S.pins.filter(x=>x.planId===pl.id).sort((a,b)=>(a.nr||0)-(b.nr||0));let pins=F?PP.filter(p=>fMatch(p,F)):mode==='filter'?listPins():planPins();const onlyOpen=mode==='open';if(onlyOpen)pins=pins.filter(p=>p.status!=='erledigt');const desc=F?fDesc(F):mode==='filter'?fDesc():'';
   busy('Bericht wird erstellt …');
   try{
-    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),_g=geschOf(pl),_m=p=>_g?{...p,nr:_g+'-'+p.nr}:p,allPins=PP.map(_m);pins=pins.map(_m);
+    const jsPDF=await loadJsPDF();const P0=await getImg(pl.assetId),_g=prefixOf(pl),nrT=p=>_g?_g+'-'+p.nr:String(p.nr),allPins=PP;
     const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
     const BL=[43,48,112],M=12,CW=186,BOT=283,planTx=(grpOf(pl)?grpOf(pl)+' / ':'')+pl.name,stTx=stTxt;
     const head=(txt,right)=>{doc.setFillColor(...BL);doc.rect(M,12,CW,8,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(10.5);
@@ -1625,9 +1637,9 @@ async function exportPdf(mode,F,plId,ret){
       tRow(y,cols,[k==='none'?'ohne Typ':KAT[k],ps.length,ps.filter(p=>p.status!=='erledigt').length,ps.filter(p=>p.status==='erledigt').length],{col:0,c:KCOL[k]});y+=ROWH}
     // Inhaltsverzeichnis
     doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Inhalt',M,tocStart-3);
-    const tc=[['Nr.',_g?21:13],['Typ',32],['Gewerk',24],['Titel',_g?73:81],['Status',20],['Seite',16]];
+    const tc=[['Nr.',_g?18:13],['Typ',32],['Gewerk',24],['Titel',_g?76:81],['Status',20],['Seite',16]];
     let ty=tocStart;tHead(ty,tc);ty+=ROWH;let rowsLeft=cap0;
-    const tocRows=[{v:['','Übersichtsplan','','Plan mit allen Pins','',ovPage]},...pins.map((p,i)=>({v:[p.nr,KAT[p.kat]||'–',gwTxt(p)||'–',p.title||'–',stTx(p),startPg[i]],c:kcol(p)}))];
+    const tocRows=[{v:['','Übersichtsplan','','Plan mit allen Pins','',ovPage]},...pins.map((p,i)=>({v:[nrT(p),KAT[p.kat]||'–',gwTxt(p)||'–',p.title||'–',stTx(p),startPg[i]],c:kcol(p)}))];
     for(const r of tocRows){if(rowsLeft<=0){doc.addPage('a4','portrait');ty=20;tHead(ty,tc);ty+=ROWH;rowsLeft=capC}
       tRow(ty,tc,r.v,{col:1,c:r.c,link:r.v[5]});ty+=ROWH;rowsLeft--}
     // --- 3) Übersichtsplan (quer) ---
@@ -1639,7 +1651,7 @@ async function exportPdf(mode,F,plId,ret){
      doc.setDrawColor(80);doc.roundedRect(lxp,15.6,3,3,.6,.6,'S');doc.text('weiß mit Haken = erledigt',lxp+4,18);doc.setFontSize(9)}
     if(desc)doc.text(pdfTxt('Filter: '+desc),285,22.5,{align:'right'});
     {const c=scaled(P0,3400),cx=c.getContext('2d'),r=Math.max(10,c.width/120);
-     const R=r*1.6,lk=pins.map(p=>{const o=pdfOff(p,c.width,c.height);return{b:drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,R,p,_g?String(p.nr).slice(_g.length+1):true),X:p.x*c.width,Y:p.y*c.height}});
+     const R=r*1.6,lk=pins.map(p=>{const o=pdfOff(p,c.width,c.height);return{b:drawPin(cx,p.x*c.width,p.y*c.height,(p.x+o.lx)*c.width,(p.y+o.ly)*c.height,R,p,true),X:p.x*c.width,Y:p.y*c.height}});
      const aw=273,ah=172,ar=c.width/c.height;let iw=aw,ih=aw/ar;if(ih>ah){ih=ah;iw=ah*ar}
      const ox=12+(aw-iw)/2,oy=27,k=iw/c.width;
      doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',ox,oy,iw,ih);c.width=c.height=0;
@@ -1650,7 +1662,7 @@ async function exportPdf(mode,F,plId,ret){
     const box=(img,x0,y0,w,h,cap)=>{const iw=Math.min(w,h*img.ar),ih=iw/img.ar;doc.addImage(img.d,'JPEG',x0+(w-iw)/2,y0+(h-ih)/2,iw,ih);
       doc.setDrawColor(150);doc.setLineWidth(.2);doc.rect(x0,y0,w,h,'S');doc.setFontSize(7.2);doc.setTextColor(90);doc.splitTextToSize(cap,w).slice(0,2).forEach((l,j)=>doc.text(l,x0,y0+h+3.3+j*3));doc.setTextColor(0)};
     for(const [i,p] of pins.entries()){
-      busy(`Bericht: Pin ${i+1}/${pins.length} …`);const L=lay[i],title=`Nr. ${p.nr}${KAT[p.kat]?'   '+KAT[p.kat]:''}${gwList(p).length?'   ['+gwTxt(p)+']':''}${p.title?'   '+p.title:''}`;
+      busy(`Bericht: Pin ${i+1}/${pins.length} …`);const L=lay[i],title=`Nr. ${nrT(p)}${KAT[p.kat]?'   '+KAT[p.kat]:''}${gwList(p).length?'   ['+gwTxt(p)+']':''}${p.title?'   '+p.title:''}`;
       doc.addPage('a4','portrait');head(title,stTx(p));
       doc.setFontSize(9);let yy=27;
       doc.text(pdfTxt(`Typ: ${KAT[p.kat]||'–'}     Gewerk: ${gwStTxt(p)||'–'}     Status: ${stTx(p)}`),M,yy);yy+=4.8;
@@ -1681,7 +1693,7 @@ async function exportPdf(mode,F,plId,ret){
       doc.setFontSize(8);doc.setTextColor(110);doc.text(`Seite ${i} / ${n}`,W-12,H-6,{align:'right'});doc.text(doc.splitTextToSize(pdfTxt(`${pr.name} - ${planTx}`),W/2-30)[0],12,H-6);
       if(i>1){doc.setTextColor(37,99,235);doc.text('Zum Inhalt',W/2,H-6,{align:'center'});const tw=doc.getTextWidth('Zum Inhalt');doc.link(W/2-tw/2-1,H-9,tw+2,4.5,{pageNumber:1})}doc.setTextColor(0)}
     try{doc.outline.add(null,'Inhalt',{pageNumber:1});doc.outline.add(null,'Übersichtsplan',{pageNumber:ovPage});
-      pins.forEach((p,i)=>doc.outline.add(null,pdfTxt(`${p.nr}  ${KAT[p.kat]||''}${p.title?'  '+p.title:''}`),{pageNumber:startPg[i]}))}catch(e){}
+      pins.forEach((p,i)=>doc.outline.add(null,pdfTxt(`${nrT(p)}  ${KAT[p.kat]||''}${p.title?'  '+p.title:''}`),{pageNumber:startPg[i]}))}catch(e){}
     const blob=doc.output('blob');if(ret)return{blob};idle();
     await save(`Verortung_${pr.name}_${pl.name}${desc?'_gefiltert':''}${onlyOpen?'_offen':''}_${stamp()}.pdf`,blob);
   }catch(e){if(ret)throw e;idle();await modal('Export fehlgeschlagen',`<p>${esc(errMsg(e))}</p>`,[{l:'OK',v:1,c:'pri'}])}
